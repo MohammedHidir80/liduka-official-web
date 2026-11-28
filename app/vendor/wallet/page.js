@@ -17,6 +17,11 @@ const STATUS_STYLE = {
   pending: "bg-amber-50 text-amber-700 border-amber-200",
   failed: "bg-rose-50 text-rose-700 border-rose-200",
 };
+const STATUS_NOTE = {
+  success: "This transaction is complete.",
+  pending: "We are still processing this transaction.",
+  failed: "This transaction did not go through. Contact support if you need help.",
+};
 const MIN = 100;
 const MAX = 15000;
 const requestWithdrawal = httpsCallable(functions, "requestWithdrawal");
@@ -31,6 +36,7 @@ export default function VendorWalletPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [detail, setDetail] = useState(null); // transaction opened in the detail box
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUid(u?.uid || null)), []);
 
@@ -147,7 +153,7 @@ export default function VendorWalletPage() {
             {txs.map((t) => {
               const credit = t.type === "credit";
               return (
-                <div key={t.id} className="flex items-center gap-4 p-4 hover:bg-ink-50/50 transition">
+                <button type="button" key={t.id} onClick={() => setDetail(t)} className="flex w-full items-center gap-4 p-4 text-left transition hover:bg-ink-50/50">
                   <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${credit ? "bg-emerald-100 text-emerald-600" : "bg-blue-100 text-blue-600"}`}>
                     {credit ? <ArrowDownLeftIcon size={18} /> : <WalletIcon size={18} />}
                   </div>
@@ -168,12 +174,64 @@ export default function VendorWalletPage() {
                       {t.status || t.type}
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         )}
       </section>
+
+      {/* Transaction detail */}
+      {detail && (() => {
+        const credit = detail.type === "credit";
+        const kind = credit ? "Deposit" : detail.type === "withdrawal" ? "Withdrawal" : detail.type || "Transaction";
+        const when = detail.createdAt?.toDate?.().toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        const rows = [
+          ["Type", kind],
+          ["Description", detail.description],
+          ["Date", when],
+          ["Amount", formatPrice(detail.amount, "GHS")],
+          detail.type === "withdrawal" && detail.fee > 0 ? ["Processing fee", `− ${formatPrice(detail.fee, "GHS")}`, "text-rose-600"] : null,
+          detail.type === "withdrawal" && detail.net > 0 ? ["You receive", formatPrice(detail.net, "GHS"), "font-extrabold text-emerald-600"] : null,
+          ["Reference", detail.reference || detail.paystackReference],
+          ["Transaction ID", detail.id],
+        ].filter((r) => r && r[1] !== undefined && r[1] !== null && r[1] !== "");
+        return (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setDetail(null)}>
+            <div className="flex w-full max-w-md flex-col rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-lg font-extrabold text-ink-900">Transaction details</h3>
+                <button type="button" onClick={() => setDetail(null)} className="grid h-8 w-8 place-items-center rounded-full bg-ink-50 text-ink-500 hover:bg-ink-100" aria-label="Close">
+                  <XIcon size={16} />
+                </button>
+              </div>
+
+              <div className="my-3 flex flex-col items-center text-center">
+                <div className={`grid h-14 w-14 place-items-center rounded-full ${credit ? "bg-emerald-100 text-emerald-600" : "bg-blue-100 text-blue-600"}`}>
+                  {credit ? <ArrowDownLeftIcon size={24} /> : <WalletIcon size={24} />}
+                </div>
+                <p className={`mt-3 text-3xl font-extrabold ${credit ? "text-emerald-600" : "text-ink-900"}`}>
+                  {credit ? "+" : "−"}{formatPrice(detail.amount, "GHS")}
+                </p>
+                <span className={`mt-2 inline-block rounded-full border px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider ${STATUS_STYLE[detail.status] || "bg-ink-100 border-ink-200 text-ink-600"}`}>
+                  {detail.status || detail.type}
+                </span>
+                {STATUS_NOTE[detail.status] && <p className="mt-2 text-xs text-ink-500">{STATUS_NOTE[detail.status]}</p>}
+              </div>
+
+              <div className="divide-y divide-ink-100 rounded-xl bg-ink-50 px-4">
+                {rows.map(([label, value, cls]) => (
+                  <div key={label} className="flex items-start justify-between gap-4 py-2.5 text-sm">
+                    <span className="text-ink-500">{label}</span>
+                    <span className={`break-all text-right font-semibold text-ink-900 ${cls || ""}`}>{value}</span>
+                  </div>
+                ))}
+              </div>
+              <button type="button" className="btn-outline mt-4 w-full py-3" onClick={() => setDetail(null)}>Close</button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Withdrawal Bottom Sheet Modal */}
       {open && (
