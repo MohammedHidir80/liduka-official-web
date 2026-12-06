@@ -11,6 +11,7 @@ import Maintenance from "./Maintenance";
 import AccountBlocked from "./AccountBlocked";
 import useMaintenance from "@/hooks/useMaintenance";
 import { blockInfo } from "@/utils/accountStatus";
+import LoginPrompt, { AFTER_LOGIN_KEY } from "./LoginPrompt";
 
 // Login-type pages: logged-in users get sent away from these
 const AUTH_ROUTES = [
@@ -25,6 +26,9 @@ const AUTH_ROUTES = [
 // Readable by anyone, logged in or not, with no shell and no redirects
 
 const PUBLIC_ROUTES = ["/terms", "/auth/action"];
+
+// Guests can look around here (inside the normal shell). Login is only asked when they interact: cart, buy, save, follow.
+const GUEST_ROUTES = ["/products", "/vendors"];
 
 // Logged-in pages both roles may open (adjust to your routes)
 const SHARED_ROUTES = ["/customer-service", "/notifications"];
@@ -70,15 +74,19 @@ export default function AppShell({ children }) {
   const isAuthRoute = AUTH_ROUTES.includes(pathname);
   const isPublicRoute = PUBLIC_ROUTES.some((p) => isUnder(pathname, p));
   const isSharedRoute = SHARED_ROUTES.some((p) => isUnder(pathname, p));
+  const isGuestRoute = GUEST_ROUTES.some((p) => isUnder(pathname, p));
   const isVendorArea = isUnder(pathname, "/vendor");
 
   // Decided during render, so a wrong-role page never mounts
   let redirectTo = null;
   if (ready && !isPublicRoute) {
-    if (!user && !isAuthRoute) {
+    if (!user && !isAuthRoute && !isGuestRoute) {
       redirectTo = isVendorArea ? "/vendor/login" : "/login";
     } else if (user && isAuthRoute) {
-      redirectTo = user.role === "vendor" ? "/vendor" : "/";
+      // a guest who tapped "log in" from a product or store goes straight back to it
+      let back = null;
+      try { back = sessionStorage.getItem(AFTER_LOGIN_KEY); } catch {}
+      redirectTo = user.role === "vendor" ? "/vendor" : back && back.startsWith("/") && !back.startsWith("//") ? back : "/";
     } else if (user && !isSharedRoute) {
       if (user.role === "vendor" && !isVendorArea) redirectTo = "/vendor";
       else if (user.role !== "vendor" && isVendorArea) redirectTo = "/";
@@ -88,6 +96,11 @@ export default function AppShell({ children }) {
   useEffect(() => {
     if (redirectTo) router.replace(redirectTo);
   }, [redirectTo, router]);
+
+  // once the user has landed on a normal page, forget where they came from
+  useEffect(() => {
+    if (user && !isAuthRoute) { try { sessionStorage.removeItem(AFTER_LOGIN_KEY); } catch {} }
+  }, [user, isAuthRoute]);
 
   // After a new deploy, a phone holding the old page asks for files that no longer exist.
   // Reload once so it picks up the new version (guarded so it can never loop).
@@ -126,6 +139,7 @@ export default function AppShell({ children }) {
       <main className="flex-1 pb-24 md:pb-10">{children}</main>
       <Footer />
       <BottomNav />
+      <LoginPrompt />
     </div>
   );
 }

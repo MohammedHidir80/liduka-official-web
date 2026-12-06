@@ -17,6 +17,7 @@ import ReviewSection from "@/components/ReviewSection";
 import ReportButton from "@/components/ReportButton";
 import PromoBanner from "@/components/PromoBanner";
 import VerifiedBadge from "@/components/VerifiedBadge";
+import { askLogin } from "@/components/LoginPrompt";
 import {
   StarIcon, StarFilledIcon, HeartIcon, MapPinIcon, ChevronLeftIcon, CheckIcon,
 } from "@/components/icons";
@@ -63,6 +64,7 @@ export default function ProductDetailPage() {
 
 function ProductView({ product, vendor, reviewsState }) {
   const router = useRouter();
+  const { user } = useAuth();
   const { addToCart } = useCart();
   const { isProductSaved, toggleSaveProduct } = useSave();
 
@@ -139,6 +141,7 @@ function ProductView({ product, vendor, reviewsState }) {
   // Writes to carts/{uid}, the same document mobile uses
   const handleAddToCart = (buyNow = false) => {
     if (isUnavailable) return;
+    if (!user) return askLogin(buyNow ? "buy this item" : "add items to your cart");
     if (!selectedVariant) return needOptions("Please select an available option before continuing.");
 
     // Buy Now skips the cart, same as mobile
@@ -453,7 +456,7 @@ function ProductView({ product, vendor, reviewsState }) {
           {/* Desktop actions */}
           <div className="mb-8 mt-4 hidden gap-3 md:flex">
             <button
-              onClick={() => toggleSaveProduct(product.id)}
+              onClick={() => (user ? toggleSaveProduct(product.id) : askLogin("save products"))}
               className={`btn-outline w-12 shrink-0 ${isSaved ? "border-rose-200 bg-rose-50 text-rose-500" : ""}`}
               aria-label={isSaved ? "Remove from saved" : "Save product"}
             >
@@ -504,7 +507,7 @@ function ProductView({ product, vendor, reviewsState }) {
       <div className="fixed inset-x-0 bottom-[68px] z-40 border-t border-ink-100 bg-white p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] md:hidden">
         <div className="flex gap-2">
           <button
-            onClick={() => toggleSaveProduct(product.id)}
+            onClick={() => (user ? toggleSaveProduct(product.id) : askLogin("save products"))}
             className={`grid w-12 shrink-0 place-items-center rounded-xl border transition ${isSaved ? "border-rose-200 bg-rose-50 text-rose-500" : "border-ink-200 text-ink-600"
               }`}
             aria-label={isSaved ? "Remove from saved" : "Save product"}
