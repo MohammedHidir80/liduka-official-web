@@ -37,12 +37,15 @@ export default function VendorWalletPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [detail, setDetail] = useState(null); // transaction opened in the detail box
+  const [holds, setHolds] = useState([]); // new payouts are held for 36 hours: [{ orderId, amount, until }]
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUid(u?.uid || null)), []);
 
   useEffect(() => {
     if (!uid) return;
-    const u1 = onSnapshot(doc(db, "wallets", uid), (s) => setBalance(Number(s.data()?.balance) || 0));
+    const u1 = onSnapshot(doc(db, "wallets", uid), (s) => { setBalance(Number(s.data()?.balance) || 0); setHolds(Array.isArray(s.data()?.holds) ? s.data().holds : []); });
     const u2 = onSnapshot(
       query(collection(db, "transactions"), where("userId", "==", uid), orderBy("createdAt", "desc"), limit(50)),
       (snap) => setTxs(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
@@ -51,6 +54,11 @@ export default function VendorWalletPage() {
     getDoc(doc(db, "payoutDetails", uid)).then((s) => setPayout(s.exists() ? s.data() : null));
     return () => { u1(); u2(); };
   }, [uid]);
+
+  const activeHolds = holds.filter((h) => Number(h.until) > now);
+  const onHold = Math.round(activeHolds.reduce((s, h) => s + (Number(h.amount) || 0), 0) * 100) / 100;
+  const available = Math.max(0, Math.round((balance - onHold) * 100) / 100);
+  const releaseIn = activeHolds.length ? Math.max(1, Math.ceil((Math.min(...activeHolds.map((h) => Number(h.until))) - now) / 3600000)) : 0;
 
   const amt = parseFloat(amount);
   const preview = useMemo(() => {
@@ -64,7 +72,7 @@ export default function VendorWalletPage() {
     setError("");
     if (!amt || amt < MIN) return setError(`Minimum withdrawal is ${formatPrice(MIN, "GHS")}.`);
     if (amt > MAX) return setError(`Maximum withdrawal is ${formatPrice(MAX, "GHS")} per request.`);
-    if (amt > balance) return setError("You do not have enough funds.");
+    if (amt > available) return setError(onHold > 0 ? `You can withdraw up to ${formatPrice(available, "GHS")} right now. ${formatPrice(onHold, "GHS")} is on hold.` : "You do not have enough funds.");
     if (!preview || preview.net <= 0) return setError("Amount too low after fee deduction.");
     
     if (!window.confirm(`Amount: ${formatPrice(amt, "GHS")}\nFee: ${formatPrice(preview.fee, "GHS")}\nYou will receive: ${formatPrice(preview.net, "GHS")}\n\nProceed?`)) return;
@@ -90,8 +98,17 @@ export default function VendorWalletPage() {
       {/* Balance Card */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-xl shadow-brand-600/20">
         <div className="relative z-10">
-          <p className="text-sm font-semibold text-brand-100 mb-1">Available Balance</p>
+          <p className="text-sm font-semibold text-brand-100 mb-1">Total Balance</p>
           <p className="text-4xl font-extrabold tracking-tight">{formatPrice(balance, "GHS")}</p>
+          <div className="mt-3 inline-block rounded-xl bg-white/15 px-3 py-2 backdrop-blur-sm">
+            <p className="text-xs font-semibold text-brand-100">Available to withdraw</p>
+            <p className="text-lg font-extrabold">{formatPrice(available, "GHS")}</p>
+          </div>
+          {onHold > 0 && (
+            <p className="mt-2 text-xs font-semibold text-brand-100">
+              {formatPrice(onHold, "GHS")} on hold · starts releasing in {releaseIn} hour{releaseIn === 1 ? "" : "s"}
+            </p>
+          )}
           <button 
             className="mt-6 flex items-center gap-2 rounded-xl bg-white/20 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/30 backdrop-blur-sm" 
             onClick={() => { setOpen(true); setNotice(""); setError(""); }}
@@ -249,7 +266,7 @@ export default function VendorWalletPage() {
             </div>
 
             <div className="mb-4">
-              <p className="mb-1 text-xs font-bold text-ink-500">Amount to Withdraw</p>
+              <p className="mb-1 text-xs font-bold text-ink-500">Amount to Withdraw · Available {formatPrice(available, "GHS")}</p>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-ink-400">₵</span>
                 <input 
@@ -265,14 +282,14 @@ export default function VendorWalletPage() {
 
             {/* Quick Amounts */}
             <div className="mb-5 flex flex-wrap gap-2">
-              {[100, 500, 1000, 5000].filter((q) => q <= balance).map((q) => (
+              {[100, 500, 1000, 5000].filter((q) => q <= available).map((q) => (
                 <button type="button" key={q} className="rounded-lg border border-ink-200 bg-ink-50 px-3 py-1.5 text-xs font-bold text-ink-700 transition hover:bg-ink-100" onClick={() => setAmount(String(q))}>
                   {q.toLocaleString()}
                 </button>
               ))}
-              {balance >= MIN && (
+              {available >= MIN && (
                 <button type="button" className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 transition hover:bg-brand-100"
-                  onClick={() => setAmount(String(Math.floor(Math.min(balance, MAX) * 100) / 100))}>
+                  onClick={() => setAmount(String(Math.floor(Math.min(available, MAX) * 100) / 100))}>
                   Max
                 </button>
               )}
@@ -290,7 +307,7 @@ export default function VendorWalletPage() {
             {error && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-xs font-semibold text-rose-600">{error}</p>}
             
             <p className="mb-5 text-[11px] leading-relaxed text-ink-400">
-              Min {formatPrice(MIN, "GHS")} · Max {formatPrice(MAX, "GHS")} per request. One withdrawal per month, paid to your saved payout account.
+              Min {formatPrice(MIN, "GHS")} · Max {formatPrice(MAX, "GHS")} per request. Two withdrawals per month, paid to your saved payout account. New payouts become available after 36 hours.
             </p>
 
             <div className="flex gap-3">
