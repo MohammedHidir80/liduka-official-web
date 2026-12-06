@@ -76,6 +76,7 @@ function ProductView({ product, vendor, reviewsState }) {
   const [showToast, setShowToast] = useState(false);
   const [error, setError] = useState("");
   const [flash, setFlash] = useState(false);
+  const [shareMsg, setShareMsg] = useState(""); // small toast after copying the link
   const optionsRef = useRef(null);
 
   // Verified tick: read straight from the vendor's profile, so it shows even if the product hook doesn't pass it on
@@ -154,6 +155,17 @@ function ProductView({ product, vendor, reviewsState }) {
 
     setShowToast(true);
     setTimeout(() => setShowToast(false), 2500);
+  };
+
+  // Share: the phone share sheet when available, otherwise copy the link (the link shows photo + price when pasted)
+  const shareProduct = async () => {
+    const url = `${window.location.origin}/products/${product.id}`;
+    try {
+      if (navigator.share) { await navigator.share({ title: product.title, text: `${product.title} · ${product.displayPrice}`, url }); return; }
+    } catch (e) { if (e?.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); setShareMsg("Product link copied"); }
+    catch { setShareMsg(url); }
+    setTimeout(() => setShareMsg(""), 2500);
   };
 
   const pill = (active, disabled) =>
@@ -263,7 +275,19 @@ function ProductView({ product, vendor, reviewsState }) {
             <span className="text-sm font-semibold text-ink-500">
               {reviewsState.average.toFixed(1)} ({reviewsState.count} reviews)
             </span>
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={shareProduct}
+                aria-label="Share product"
+                className="grid h-9 w-9 place-items-center rounded-full border border-ink-200 text-ink-600 transition hover:bg-ink-50 active:scale-95"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+              </button>
               <ReportButton
                 type="product"
                 targetId={product.id}
@@ -520,6 +544,12 @@ function ProductView({ product, vendor, reviewsState }) {
         </div>
       )}
  
+      {shareMsg && (
+        <div className="fixed left-1/2 top-20 z-[100] -translate-x-1/2 rounded-full bg-ink-900 px-6 py-3 text-sm font-bold text-white shadow-xl">
+          {shareMsg}
+        </div>
+      )}
+
       {/* Toast */}
       {showToast && (
         <div className="fixed left-1/2 top-20 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink-900 px-6 py-3 text-sm font-bold text-white shadow-xl animate-in fade-in slide-in-from-top-4 duration-300">
