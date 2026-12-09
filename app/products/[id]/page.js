@@ -18,6 +18,7 @@ import ReportButton from "@/components/ReportButton";
 import PromoBanner from "@/components/PromoBanner";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import { askLogin } from "@/components/LoginPrompt";
+import { trackView } from "@/lib/productStats";
 import {
   StarIcon, StarFilledIcon, HeartIcon, MapPinIcon, ChevronLeftIcon, CheckIcon,
 } from "@/components/icons";
@@ -65,6 +66,7 @@ export default function ProductDetailPage() {
 function ProductView({ product, vendor, reviewsState }) {
   const router = useRouter();
   const { user } = useAuth();
+  useEffect(() => { trackView(user?.uid, product.id); }, [product.id, user?.uid]); // counts one view per person per day (signed-in only)
   const { addToCart } = useCart();
   const { isProductSaved, toggleSaveProduct } = useSave();
 

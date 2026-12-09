@@ -14,6 +14,7 @@ import { HOME_CATEGORIES } from "@/data/categories";
 import { locationTier, normRegion, titleCase } from "@/utils/location";
 import { welcomeFor } from "@/utils/greetings";
 import ProductCard from "@/components/ProductCard";
+import TrackImpression from "@/components/TrackImpression";
 import PromoBanner from "@/components/PromoBanner";
 import VariantModal from "@/components/VariantModal";
 import VerifiedBadge from "@/components/VerifiedBadge";
@@ -240,12 +241,13 @@ export default function HomePage() {
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {forYou.map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                vendor={vendorById[p.vendorId]}
-                onAddToCart={quickAdd}
-              />
+              <TrackImpression key={p.id} id={p.id}>
+                <ProductCard
+                  product={p}
+                  vendor={vendorById[p.vendorId]}
+                  onAddToCart={quickAdd}
+                />
+              </TrackImpression>
             ))}
           </div>
         )}
@@ -265,12 +267,13 @@ export default function HomePage() {
           />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {items.map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                vendor={vendorById[p.vendorId]}
-                onAddToCart={quickAdd}
-              />
+              <TrackImpression key={p.id} id={p.id}>
+                <ProductCard
+                  product={p}
+                  vendor={vendorById[p.vendorId]}
+                  onAddToCart={quickAdd}
+                />
+              </TrackImpression>
             ))}
           </div>
         </section>

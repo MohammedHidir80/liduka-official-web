@@ -8,6 +8,7 @@ import useVendors from "@/hooks/useVendors";
 import useSubcategories from "@/hooks/useSubcategories";
 import useQuickAdd from "@/hooks/useQuickAdd";
 import ProductCard from "@/components/ProductCard";
+import TrackImpression from "@/components/TrackImpression";
 import VariantModal from "@/components/VariantModal";
 import { ChevronLeftIcon, SearchIcon, XIcon } from "@/components/icons";
 
@@ -171,13 +172,14 @@ export default function CategoryPage() {
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {visible.map((p) => (
-            <ProductCard
-              key={p.id}
-              product={p}
-              vendor={vendorById[p.vendorId]}
-              badges={badgesFor(p)}
-              onAddToCart={quickAdd}
-            />
+            <TrackImpression key={p.id} id={p.id}>
+              <ProductCard
+                product={p}
+                vendor={vendorById[p.vendorId]}
+                badges={badgesFor(p)}
+                onAddToCart={quickAdd}
+              />
+            </TrackImpression>
           ))}
         </div>
       )}
