@@ -16,6 +16,7 @@ import { wholesaleOf } from "@/utils/wholesale";
 import ReviewSection from "@/components/ReviewSection";
 import ReportButton from "@/components/ReportButton";
 import PromoBanner from "@/components/PromoBanner";
+import MoreFromVendor from "@/components/MoreFromVendor";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import { askLogin } from "@/components/LoginPrompt";
 import { trackView } from "@/lib/productStats";
@@ -28,7 +29,7 @@ export default function ProductDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
 
-  const reviewsState = useProductReviews(id);
+  const reviewsState = useProductReviews(id, user?.uid);
   const { product, vendor, loading, notFound } = useProduct(id, {
     currency: user?.currency || "GHS",
     rating: reviewsState.average,
@@ -499,11 +500,18 @@ function ProductView({ product, vendor, reviewsState }) {
         <ReviewSection
           productId={product.id}
           reviews={reviewsState.reviews}
+          own={reviewsState.own}
+          done={reviewsState.done}
+          loadingMore={reviewsState.loadingMore}
+          loadMore={reviewsState.loadMore}
+          onChanged={reviewsState.refresh}
           average={reviewsState.average}
           count={reviewsState.count}
           loading={reviewsState.loading}
         />
       </div>
+
+      <MoreFromVendor vendor={vendor} productId={product.id} verified={verified} />
 
       {/* Mobile sticky action bar (sits above BottomNav) */}
       <div className="fixed inset-x-0 bottom-[68px] z-40 border-t border-ink-100 bg-white p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] md:hidden">

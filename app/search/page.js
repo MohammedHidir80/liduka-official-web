@@ -9,6 +9,7 @@ import useProducts from "@/hooks/useProducts";
 import useVendors from "@/hooks/useVendors";
 import useQuickAdd from "@/hooks/useQuickAdd";
 import ProductCard from "@/components/ProductCard";
+import TrackImpression from "@/components/TrackImpression";
 import VariantModal from "@/components/VariantModal";
 import { normRegion, titleCase } from "@/utils/location";
 import { SearchIcon, ChevronLeftIcon } from "@/components/icons";
@@ -145,7 +146,9 @@ function SearchResultsContent() {
               </h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {matchedProducts.map((p) => (
-                  <ProductCard key={p.id} product={p} vendor={vendorById[p.vendorId]} onAddToCart={quickAdd} />
+                  <TrackImpression key={p.id} id={p.id}>
+                    <ProductCard product={p} vendor={vendorById[p.vendorId]} onAddToCart={quickAdd} />
+                  </TrackImpression>
                 ))}
               </div>
             </section>

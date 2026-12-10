@@ -12,6 +12,13 @@ import AccountBlocked from "./AccountBlocked";
 import useMaintenance from "@/hooks/useMaintenance";
 import { blockInfo } from "@/utils/accountStatus";
 import LoginPrompt, { AFTER_LOGIN_KEY } from "./LoginPrompt";
+import BroadcastPopup from "./BroadcastPopup";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+
+// Staff accounts belong in the admin dashboard, never on the shop
+const STAFF_ROLES = ["admin", "superadmin", "super_admin", "moderator"];
+const isStaff = (u) => STAFF_ROLES.includes(String(u?.role || "").toLowerCase().replace(/[\s-]+/g, "_"));
 
 // Login-type pages: logged-in users get sent away from these
 const AUTH_ROUTES = [
@@ -71,6 +78,11 @@ export default function AppShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
 
+  const staff = ready && isStaff(user);
+  useEffect(() => {
+    if (staff) signOut(auth).catch(() => {}); // end the session straight away
+  }, [staff]);
+
   const isAuthRoute = AUTH_ROUTES.includes(pathname);
   const isPublicRoute = PUBLIC_ROUTES.some((p) => isUnder(pathname, p));
   const isSharedRoute = SHARED_ROUTES.some((p) => isUnder(pathname, p));
@@ -123,6 +135,22 @@ export default function AppShell({ children }) {
     };
   }, []);
 
+  if (staff) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-white p-6 text-center">
+        <div className="max-w-sm">
+          <h1 className="text-lg font-extrabold text-ink-900">Admin accounts can't use Liduka</h1>
+          <p className="mt-2 text-sm text-ink-600">
+            This is a staff account. You have been signed out. Please use the admin dashboard, or sign in with a customer or vendor account.
+          </p>
+          <button onClick={() => (window.location.href = "/login")} className="btn-primary mt-5">
+            Back to login
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Maintenance first (it covers everything), then suspended or banned accounts
   if (maint.active) return <Maintenance message={maint.message} />;
   const blocked = ready && user ? blockInfo(user) : null;
@@ -140,6 +168,7 @@ export default function AppShell({ children }) {
       <Footer />
       <BottomNav />
       <LoginPrompt />
+      <BroadcastPopup />
     </div>
   );
 }

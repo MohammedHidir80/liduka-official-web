@@ -6,7 +6,7 @@ import { saveReview, deleteReview } from "@/hooks/useProductReviews";
 import { StarIcon, StarFilledIcon } from "./icons";
 import ReportButton from "./ReportButton";
 
-export default function ReviewSection({ productId, reviews, average, count, loading }) {
+export default function ReviewSection({ productId, reviews, own, average, count, loading, loadingMore, done, loadMore, onChanged }) {
   const { user } = useAuth();
 
   const [rating, setRating] = useState(0);
@@ -16,7 +16,8 @@ export default function ReviewSection({ productId, reviews, average, count, load
   const [error, setError] = useState("");
 
   // One review per buyer per product, like mobile
-  const own = user ? reviews.find((r) => r.userId === user.uid) : null;
+  // `own` is fetched separately, so it is known even when it sits on a page that is not loaded yet
+  const ordered = own ? [own, ...reviews.filter((r) => r.id !== own.id)] : reviews;
   const showForm = !!user && (!own || editing);
 
   const resetForm = () => {
@@ -37,6 +38,7 @@ export default function ReviewSection({ productId, reviews, average, count, load
     try {
       await saveReview({ productId, user, rating, text });
       resetForm();
+      onChanged?.();
     } catch (err) {
       console.error("Error posting review:", err);
       setError("Failed to post your review. Please try again.");
@@ -56,6 +58,7 @@ export default function ReviewSection({ productId, reviews, average, count, load
     if (!confirm("Are you sure you want to delete this review?")) return;
     try {
       await deleteReview(review.id);
+      onChanged?.();
     } catch (err) {
       console.error("Error deleting review:", err);
       setError("Could not delete your review. Please try again.");
@@ -126,13 +129,13 @@ export default function ReviewSection({ productId, reviews, average, count, load
       {/* Review list */}
       {loading ? (
         <p className="py-8 text-center text-sm text-ink-500">Loading reviews...</p>
-      ) : reviews.length === 0 ? (
+      ) : ordered.length === 0 ? (
         <p className="py-8 text-center text-sm text-ink-500">
           No reviews yet. Be the first to review this product!
         </p>
       ) : (
         <div className="space-y-6">
-          {reviews.map((review) => {
+          {ordered.map((review) => {
             const isOwn = user && user.uid === review.userId;
             return (
               <div key={review.id} className="border-b border-ink-100 pb-6 last:border-0">
@@ -201,6 +204,15 @@ export default function ReviewSection({ productId, reviews, average, count, load
               </div>
             );
           })}
+          {!done && (
+            <button
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="mx-auto block text-sm font-bold text-brand-600 hover:underline disabled:opacity-60"
+            >
+              {loadingMore ? "Loading..." : "Show more reviews"}
+            </button>
+          )}
         </div>
       )}
     </div>

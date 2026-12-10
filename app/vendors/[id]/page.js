@@ -7,7 +7,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useSave } from "@/context/SaveContext";
 import useVendor from "@/hooks/useVendor";
-import useProducts from "@/hooks/useProducts";
+import useVendorCatalog from "@/hooks/useVendorCatalog";
 import useQuickAdd from "@/hooks/useQuickAdd";
 import ProductCard from "@/components/ProductCard";
 import VariantModal from "@/components/VariantModal";
@@ -24,7 +24,7 @@ export default function VendorCatalogPage() {
   const { isVendorSaved, toggleSaveVendor } = useSave();
 
   const { vendor, loading: vendorLoading, notFound } = useVendor(id);
-  const { products, loading: productsLoading } = useProducts({
+  const { products, loading: productsLoading, loadingMore, done, total, loadMore } = useVendorCatalog({
     currency: user?.currency || "GHS",
     vendorId: id,
   });
@@ -169,7 +169,7 @@ export default function VendorCatalogPage() {
 
         <div className="my-5 flex items-center justify-between rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
           <div className="flex-1 text-center">
-            <p className="text-lg font-extrabold text-ink-900">{productsLoading ? "..." : products.length}</p>
+            <p className="text-lg font-extrabold text-ink-900">{productsLoading ? "..." : total ?? products.length}</p>
             <p className="text-[11px] font-semibold uppercase text-ink-400">Products</p>
           </div>
           {sales !== null && (
@@ -266,6 +266,16 @@ export default function VendorCatalogPage() {
               <ProductCard key={p.id} product={p} vendor={vendor} onAddToCart={quickAdd} />
             ))}
           </div>
+        )}
+
+        {!productsLoading && !done && (
+          <button
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="mx-auto mt-6 block rounded-full border border-brand-600 px-6 py-2 text-sm font-bold text-brand-600 hover:bg-brand-50 disabled:opacity-60"
+          >
+            {loadingMore ? "Loading..." : "Show more products"}
+          </button>
         )}
       </div>
 
