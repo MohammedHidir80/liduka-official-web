@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="3D coupon icon">
+  <defs>
+    <!-- Top face gradient -->
+    <linearGradient id="gBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFB347"/>
+      <stop offset="45%" stop-color="#FF6A5B"/>
+      <stop offset="100%" stop-color="#B83280"/>
+    </linearGradient>
+
+    <!-- Side / extrusion gradient -->
+    <linearGradient id="gSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8E1F4B"/>
+      <stop offset="100%" stop-color="#5A1030"/>
+    </linearGradient>
+
+    <!-- Gloss sweep -->
+    <linearGradient id="gGloss" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Soft drop shadow -->
+    <filter id="fShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="16"/>
+      <feOffset dx="0" dy="20"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.15  0 0 0 0 0.03  0 0 0 0 0.10  0 0 0 0.35 0"/>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Coupon shape with side notches -->
+    <mask id="mCoupon">
+      <rect width="512" height="512" fill="#000"/>
+      <rect x="96" y="176" width="320" height="160" rx="30" fill="#fff"/>
+      <circle cx="96" cy="256" r="30" fill="#000"/>
+      <circle cx="416" cy="256" r="30" fill="#000"/>
+    </mask>
+  </defs>
+
+  <!-- Ground shadow -->
+  <ellipse cx="256" cy="386" rx="168" ry="26" fill="#1a0410" opacity="0.22" filter="url(#fShadow)"/>
+
+  <!-- Coupon with 3D extrusion -->
+  <g mask="url(#mCoupon)">
+    <!-- Side faces (stacked for depth) -->
+    <rect x="96" y="192" width="320" height="160" rx="30" fill="url(#gSide)"/>
+    <rect x="96" y="188" width="320" height="160" rx="30" fill="url(#gSide)"/>
+    <rect x="96" y="184" width="320" height="160" rx="30" fill="url(#gSide)"/>
+    <rect x="96" y="180" width="320" height="160" rx="30" fill="url(#gSide)"/>
+
+    <!-- 3D notch interiors -->
+    <circle cx="96" cy="266" r="30" fill="url(#gSide)"/>
+    <circle cx="416" cy="266" r="30" fill="url(#gSide)"/>
+
+    <!-- Top face -->
+    <rect x="96" y="176" width="320" height="160" rx="30" fill="url(#gBody)"/>
+
+    <!-- Top edge highlight -->
+    <rect x="96" y="176" width="320" height="160" rx="30" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
+
+    <!-- Gloss sweep -->
+    <path d="M96 206 L416 166 L416 230 L96 270 Z" fill="url(#gGloss)" opacity="0.55"/>
+
+    <!-- Notch rim depth -->
+    <circle cx="96" cy="256" r="30" fill="none" stroke="#5A1030" stroke-opacity="0.5" stroke-width="6"/>
+    <circle cx="416" cy="256" r="30" fill="none" stroke="#5A1030" stroke-opacity="0.5" stroke-width="6"/>
+  </g>
+
+  <!-- Perforation dashed line -->
+  <line x1="256" y1="190" x2="256" y2="322" stroke="#ffffff" stroke-opacity="0.6" stroke-width="4"
+        stroke-dasharray="10 12" stroke-linecap="round"/>
+
+  <!-- Coupon text -->
+  <g fill="#ffffff" opacity="0.97" font-family="Arial Black, Arial, Helvetica, sans-serif"
+     font-weight="900" text-anchor="middle">
+    <text x="176" y="292" font-size="92" letter-spacing="-2">%</text>
+    <text x="338" y="272" font-size="34" letter-spacing="2">OFF</text>
+  </g>
+
+  <!-- Sparkle -->
+  <g transform="translate(384 150)">
+    <path d="M0 -18 C3 -5 5 -3 18 0 C5 3 3 5 0 18 C-3 5 -5 3 -18 0 C-5 -3 -3 -5 0 -18 Z"
+          fill="#FFF3C4" opacity="0.9"/>
+    <path d="M0 -8 C1.5 -2 2 -1.5 8 0 C2 1.5 1.5 2 0 8 C-1.5 2 -2 1.5 -8 0 C-2 -1.5 -1.5 -2 0 -8 Z"
+          fill="#ffffff"/>
+  </g>
+</svg>

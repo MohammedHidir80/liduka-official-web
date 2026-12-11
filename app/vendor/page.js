@@ -3,7 +3,7 @@ import Link from "next/link";
 import useVendorStats from "@/hooks/useVendorStats";
 import { formatPrice } from "@/utils/currency";
 import { 
-  BoxIcon, WalletIcon, ClockIcon, StarFilledIcon, ChevronRightIcon, PlusIcon 
+  BoxIcon, WalletIcon, ClockIcon, StarFilledIcon, ChevronRightIcon, PlusIcon, HeartIcon 
 } from "@/components/icons"; // Assuming you have these
 
 const SHOW = 15; // products listed here; "See all" has the rest
@@ -32,6 +32,7 @@ export default function VendorDashboardPage() {
     { label: "Total Sales", value: Number(summary.totalSales || 0).toLocaleString(undefined, { maximumFractionDigits: 0 }), href: "/vendor/orders", Icon: WalletIcon, color: "text-emerald-600", bg: "bg-emerald-50" },
     { label: "Pending Orders", value: summary.pendingOrders, href: "/vendor/orders", Icon: ClockIcon, color: "text-amber-600", bg: "bg-amber-50" },
     { label: "Avg. Rating", value: summary.overallRating ? summary.overallRating.toFixed(1) : "–", Icon: StarFilledIcon, color: "text-orange-600", bg: "bg-orange-50" },
+    { label: "Followers", value: Number(summary.customers || 0).toLocaleString(), Icon: HeartIcon, color: "text-rose-600", bg: "bg-rose-50" },
   ];
 
   return (
@@ -48,9 +49,9 @@ export default function VendorDashboardPage() {
       </div>
 
       {/* Stats Grid */}
-      <div className="mb-10 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-10 grid grid-cols-2 gap-3 md:grid-cols-5">
         {loading ? (
-          [1, 2, 3, 4].map(i => <StatSkeleton key={i} />)
+          [1, 2, 3, 4, 5].map(i => <StatSkeleton key={i} />)
         ) : (
           tiles.map((t) => {
             const Wrapper = t.href ? Link : "div";

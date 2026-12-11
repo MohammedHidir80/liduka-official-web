@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { collection, doc, getDoc, query, where, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import useVendorProducts from "@/hooks/useVendorProducts";
 
-// Same sources as mobile: products, delivered orders, comments (ratings), vendorLikes
+// Same sources as mobile: products, delivered orders, comments (ratings). Followers = users/{uid}.followersCount (kept by a Cloud Function).
 export default function useVendorStats() {
   const { products, loading: pLoading } = useVendorProducts();
   const [uid, setUid] = useState(null);
@@ -33,9 +33,13 @@ export default function useVendorStats() {
         query(collection(db, "orders"), where("vendorId", "==", uid), where("status", "==", "pending")),
         (snap) => setPendingOrders(snap.size)
       ),
-      onSnapshot(query(collection(db, "vendorLikes"), where("vendorId", "==", uid)), (snap) => setCustomers(snap.size)),
     ];
-    return () => unsubs.forEach((u) => u());
+    // followers: one read of my own profile, not live (updates when the page is reloaded)
+    let alive = true;
+    getDoc(doc(db, "users", uid))
+      .then((s) => alive && setCustomers(Number(s.data()?.followersCount) || 0))
+      .catch(() => {});
+    return () => { alive = false; unsubs.forEach((u) => u()); };
   }, [uid]);
 
   // Comments: Firestore "in" allows 10 ids per query, so chunk like mobile
