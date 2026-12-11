@@ -13,10 +13,11 @@ export const STATUS_STYLE = {
 
 // Old orders (no deliveryMode) count as Liduka delivery only if they have a shipment
 export const isPlatformDelivery = (o) => (o?.deliveryMode ? o.deliveryMode === "platform" : !!o?.shipmentId);
-// For Liduka delivery, "shipped" means the parcel is ready and waiting for the rider
+// Liduka delivery: "accepted" + the vendor tapped Ready = "ready for pickup" (the rider has not collected it yet).
+// Once the rider picks it up the order is "shipped", and after the rider delivers it is "delivered".
 export const statusLabel = (o) => {
   const st = (o?.status || "").toLowerCase();
-  return st === "shipped" && isPlatformDelivery(o) && o.deliveryStatus !== "delivered" ? "ready for pickup" : st;
+  return st === "accepted" && isPlatformDelivery(o) && o.readyForPickup ? "ready for pickup" : st;
 };
 
 export default function VendorOrderModal({ order, onClose }) {
@@ -37,7 +38,6 @@ export default function VendorOrderModal({ order, onClose }) {
   const cur = order.currency || "GHS";
   const status = (order.status || "").toLowerCase();
   const platformDelivery = isPlatformDelivery(order);
-  const waitingForRider = platformDelivery && order.deliveryStatus !== "delivered";
   const buyerPhone = order.address?.phone;
   const callBuyer = !platformDelivery && buyerPhone ? (
     <a href={`tel:${buyerPhone}`} className="btn-outline w-full text-center">
@@ -106,7 +106,12 @@ export default function VendorOrderModal({ order, onClose }) {
               {cancelBtn}
             </>
           )}
-          {status === "accepted" && (
+          {status === "accepted" && platformDelivery && order.readyForPickup && (
+            <p className="w-full rounded-lg bg-emerald-50 p-3 text-center text-sm font-semibold text-emerald-700">
+              Ready for pickup. {order.deliveryPartnerName ? `${order.deliveryPartnerName} will collect it.` : "Waiting for a rider to accept."}
+            </p>
+          )}
+          {status === "accepted" && !(platformDelivery && order.readyForPickup) && (
             <>
               <button className="btn-primary flex-1" disabled={busy || msLeft > 0} onClick={() => run(shipOrder)}>
                 {msLeft > 0
@@ -114,16 +119,23 @@ export default function VendorOrderModal({ order, onClose }) {
                   : busy ? "…" : platformDelivery ? "Ready for pickup" : "Ready for shipment"}
               </button>
               {platformDelivery && (
-                <p className="w-full text-center text-xs text-ink-500">Pack the parcel, then tap Ready for pickup. A Liduka rider will collect it.</p>
+                <p className="w-full text-center text-xs text-ink-500">
+                  Pack the parcel, then tap Ready for pickup. {order.deliveryPartnerName ? `${order.deliveryPartnerName} will collect it.` : "A Liduka rider will collect it."}
+                </p>
               )}
               {cancelBtn}
               {callBuyer}
             </>
           )}
-          {status === "shipped" && (
+          {status === "shipped" && platformDelivery && (
+            <p className="w-full rounded-lg bg-yellow-50 p-3 text-center text-sm font-semibold text-yellow-800">
+              On its way{order.deliveryPartnerName ? ` with ${order.deliveryPartnerName}` : ""}. It shows as delivered when the rider confirms.
+            </p>
+          )}
+          {status === "shipped" && !platformDelivery && (
             <>
-              <button className="btn-primary w-full" disabled={busy || waitingForRider} onClick={() => run(deliverOrder)}>
-                {waitingForRider ? "Waiting for rider confirmation" : busy ? "…" : "Mark as delivered"}
+              <button className="btn-primary w-full" disabled={busy} onClick={() => run(deliverOrder)}>
+                {busy ? "…" : "Mark as delivered"}
               </button>
               {callBuyer}
             </>
