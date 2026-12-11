@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { refreshPendingOrders } from "@/hooks/usePendingOrders";
 import useVendorOrders from "@/hooks/useVendorOrders";
-import VendorOrderModal, { STATUS_STYLE } from "@/components/VendorOrderModal";
+import VendorOrderModal, { STATUS_STYLE, statusLabel } from "@/components/VendorOrderModal";
 import { formatPrice } from "@/utils/currency";
 
 const FILTERS = ["All", "Pending", "Accepted", "Shipped", "Delivered", "Cancelled"];
@@ -88,7 +88,7 @@ export default function VendorOrdersPage() {
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-brand-600">{formatPrice(o.finalTotal ?? o.total ?? 0, o.currency || "GHS")}</p>
-                  <span className={`rounded-full px-2 py-0.5 text-xs capitalize ${STATUS_STYLE[st] || "bg-gray-100"}`}>{st}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs capitalize ${STATUS_STYLE[st] || "bg-gray-100"}`}>{statusLabel(o)}</span>
                 </div>
               </button>
             );

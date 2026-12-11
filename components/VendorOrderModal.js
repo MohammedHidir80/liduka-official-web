@@ -11,6 +11,14 @@ export const STATUS_STYLE = {
   cancelled: "bg-red-100 text-red-700",
 };
 
+// Old orders (no deliveryMode) count as Liduka delivery only if they have a shipment
+export const isPlatformDelivery = (o) => (o?.deliveryMode ? o.deliveryMode === "platform" : !!o?.shipmentId);
+// For Liduka delivery, "shipped" means the parcel is ready and waiting for the rider
+export const statusLabel = (o) => {
+  const st = (o?.status || "").toLowerCase();
+  return st === "shipped" && isPlatformDelivery(o) && o.deliveryStatus !== "delivered" ? "ready for pickup" : st;
+};
+
 export default function VendorOrderModal({ order, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,8 +36,7 @@ export default function VendorOrderModal({ order, onClose }) {
   if (!order) return null;
   const cur = order.currency || "GHS";
   const status = (order.status || "").toLowerCase();
-  // Old orders (no deliveryMode) count as platform delivery only if they have a shipment
-  const platformDelivery = order.deliveryMode ? order.deliveryMode === "platform" : !!order.shipmentId;
+  const platformDelivery = isPlatformDelivery(order);
   const waitingForRider = platformDelivery && order.deliveryStatus !== "delivered";
   const buyerPhone = order.address?.phone;
   const callBuyer = !platformDelivery && buyerPhone ? (
@@ -66,7 +73,7 @@ export default function VendorOrderModal({ order, onClose }) {
           <img src={order.productImage} alt="" className="h-20 w-20 rounded-lg bg-gray-100 object-cover" />
           <div>
             <p className="font-semibold text-ink-900">{order.productTitle}</p>
-            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs capitalize ${STATUS_STYLE[status] || "bg-gray-100"}`}>{status}</span>
+            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs capitalize ${STATUS_STYLE[status] || "bg-gray-100"}`}>{statusLabel(order)}</span>
             {order.couponCode && <span className="ml-2 rounded-full bg-purple-100 px-2 py-0.5 text-xs text-purple-700">{order.couponCode}</span>}
           </div>
         </div>
@@ -102,8 +109,13 @@ export default function VendorOrderModal({ order, onClose }) {
           {status === "accepted" && (
             <>
               <button className="btn-primary flex-1" disabled={busy || msLeft > 0} onClick={() => run(shipOrder)}>
-                {msLeft > 0 ? `Ready for shipment in ${Math.ceil(msLeft / 60000)} min` : busy ? "…" : "Ready for shipment"}
+                {msLeft > 0
+                  ? `${platformDelivery ? "Ready for pickup" : "Ready for shipment"} in ${Math.ceil(msLeft / 60000)} min`
+                  : busy ? "…" : platformDelivery ? "Ready for pickup" : "Ready for shipment"}
               </button>
+              {platformDelivery && (
+                <p className="w-full text-center text-xs text-ink-500">Pack the parcel, then tap Ready for pickup. A Liduka rider will collect it.</p>
+              )}
               {cancelBtn}
               {callBuyer}
             </>
