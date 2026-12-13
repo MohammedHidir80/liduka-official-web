@@ -9,6 +9,7 @@ import { useWallet } from "@/context/WalletContext";
 import { useSettings } from "@/context/SettingsContext";
 import useCheckoutLines from "@/hooks/useCheckoutLines";
 import useDeliveryQuote from "@/hooks/useDeliveryQuote";
+import useDeliveryZones from "@/hooks/useDeliveryZones";
 import useCheckoutQuote from "@/hooks/useCheckoutQuote";
 import { placeOrder, allocateDiscounts, round2, WALLET_CURRENCY } from "@/lib/placeOrder";
 import { validateAndApplyCoupon } from "@/utils/coupon";
@@ -18,8 +19,8 @@ import { districtLabel, regionLabel } from "@/utils/ghana";
 import { WalletIcon, CheckIcon, ChevronLeftIcon, MapPinIcon, XIcon } from "@/components/icons";
 
 // "Kofi Mensah, Tamale Metro, Northern": district and region as readable labels
-const addressLine = (a) =>
-  [a.street, districtLabel(a.region, a.city), regionLabel(a.region)].filter(Boolean).join(", ");
+const addressLine = (a, regions) =>
+  [a.street, districtLabel(a.region, a.city, regions), regionLabel(a.region, regions)].filter(Boolean).join(", ");
 
 function CheckoutContent() {
   const router = useRouter();
@@ -30,6 +31,7 @@ function CheckoutContent() {
   const { removeMultipleFromCart } = useCart();
   const { balance, ready: walletReady } = useWallet();
   const { t } = useSettings();
+  const { regions } = useDeliveryZones(user?.country || "GH");
   const { lines, loading: linesLoading, problem, source } = useCheckoutLines();
 
   // Addresses live on users/{uid}.addresses, same as mobile
@@ -252,7 +254,7 @@ function CheckoutContent() {
           {selectedAddress ? (
             <div className="pl-10 text-sm">
               <p className="font-semibold text-ink-900">{user?.fullName}</p>
-              <p className="text-ink-500">{addressLine(selectedAddress)}</p>
+              <p className="text-ink-500">{addressLine(selectedAddress, regions)}</p>
               {selectedAddress.phone && <p className="text-ink-500">{selectedAddress.phone}</p>}
             </div>
           ) : (
@@ -536,7 +538,7 @@ function CheckoutContent() {
                       }`}
                     >
                       <p className="text-sm font-bold text-ink-900">{user?.fullName}</p>
-                      <p className="text-sm text-ink-500">{addressLine(a)}</p>
+                      <p className="text-sm text-ink-500">{addressLine(a, regions)}</p>
                       {a.phone && <p className="text-xs text-ink-400">{a.phone}</p>}
                     </button>
                   );

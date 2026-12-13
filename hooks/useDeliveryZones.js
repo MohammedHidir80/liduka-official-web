@@ -6,39 +6,61 @@ import { db } from "@/lib/firebase";
 import { GHANA_REGIONS } from "@/data/ghana";
 
 // One document: settings/deliveryZones. Cached in memory + sessionStorage for 10 minutes,
-// so checkout costs at most one read per 10 minutes. Falls back to data/ghana if it does not exist yet.
-const KEY = "Liduka.deliveryZones";
+// so checkout costs at most one read per 10 minutes.
+// The admin panel now saves the NEW format { countries: { GH: { regions } } } (and discoverLocations adds new places to it),
+// so this reads it. The fixed list in data/ghana is only a last resort when the document is missing or can't be read.
+const KEY = "Liduka.deliveryZones.v2";
 const TTL = 10 * 60 * 1000;
-let mem = null; // { at, regions }
+let mem = null; // { at, data }
 let inflight = null;
 
 export const zoneKey = (s) =>
   String(s || "").toLowerCase().replace(/\s*region\s*$/, "").trim().replace(/[\s_-]+/g, "_");
 
-export async function loadDeliveryZones() {
-  if (mem && Date.now() - mem.at < TTL) return mem.regions;
+const NAMES = { ghana: "GH", nigeria: "NG", kenya: "KE", "south africa": "ZA", togo: "TG", rwanda: "RW", benin: "BJ", senegal: "SN", tanzania: "TZ", uganda: "UG" };
+const toCode = (c) => {
+  const s = String(c || "").trim();
+  if (!s) return "GH";
+  return s.length === 2 ? s.toUpperCase() : NAMES[s.toLowerCase()] || s.toUpperCase();
+};
+
+// settings/deliveryZones (new or old format) -> the regions of one country: { northern: { name, districts: [...] } }
+function regionsOf(data, country) {
+  if (data?.countries) return data.countries[toCode(country)]?.regions || {};
+  if (data?.regions) return data.regions; // old format: Ghana only
+  return null;
+}
+
+async function loadDoc() {
+  if (mem && Date.now() - mem.at < TTL) return mem.data;
   try {
     const raw = sessionStorage.getItem(KEY);
     if (raw) {
       const c = JSON.parse(raw);
-      if (c && Date.now() - c.at < TTL) { mem = c; return c.regions; }
+      if (c && Date.now() - c.at < TTL) { mem = c; return c.data; }
     }
   } catch {}
   if (!inflight) {
     inflight = getDoc(doc(db, "settings", "deliveryZones"))
       .then((snap) => {
-        const regions = snap.exists() && snap.data().regions ? snap.data().regions : GHANA_REGIONS;
-        mem = { at: Date.now(), regions };
+        const data = snap.exists() ? snap.data() : null;
+        mem = { at: Date.now(), data };
         try { sessionStorage.setItem(KEY, JSON.stringify(mem)); } catch {}
-        return regions;
+        return data;
       })
-      .catch(() => GHANA_REGIONS) // errors are not cached
+      .catch(() => null) // errors are not cached
       .finally(() => { inflight = null; });
   }
   return inflight;
 }
 
+export async function loadDeliveryZones(country = "GH") {
+  const data = await loadDoc();
+  return regionsOf(data, country) || (toCode(country) === "GH" ? GHANA_REGIONS : {});
+}
+
 // null (unknown) | { available:false } | { available:true, fee }
+// (the real delivery fee is worked out on the server: use useDeliveryQuote for prices)
 export function lookupDeliveryInfo(regions, region, city) {
   if (!region || !city || !regions) return null;
   const entry = Object.entries(regions).find(([k]) => zoneKey(k) === zoneKey(region));
@@ -49,12 +71,12 @@ export function lookupDeliveryInfo(regions, region, city) {
   return { available: true, fee: Number(d.deliveryFee) || 0 };
 }
 
-export default function useDeliveryZones() {
-  const [regions, setRegions] = useState(mem?.regions || null);
+export default function useDeliveryZones(country = "GH") {
+  const [regions, setRegions] = useState(null);
   useEffect(() => {
     let alive = true;
-    loadDeliveryZones().then((r) => alive && setRegions(r));
+    loadDeliveryZones(country).then((r) => alive && setRegions(r));
     return () => { alive = false; };
-  }, []);
+  }, [country]);
   return { regions, loading: !regions };
 }

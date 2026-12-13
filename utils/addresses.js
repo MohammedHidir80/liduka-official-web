@@ -14,40 +14,78 @@ export const EMPTY_ADDRESS = {
   gps: { latitude: null, longitude: null },
 };
 
-export const regionOptions = Object.entries(GHANA_REGIONS).map(([key, r]) => ({
-  key,
-  name: r.name,
-}));
+// `regions` = the live zones from useDeliveryZones (settings/deliveryZones).
+// If it is left out, the old fixed list is used, so older callers keep working.
+const R = (regions) => regions || GHANA_REGIONS;
+const zk = (s) => String(s || "").toLowerCase().replace(/\s*region\s*$/, "").trim().replace(/[\s_-]+/g, "_");
 
-export const isKnownRegion = (key) => !!GHANA_REGIONS[key];
-export const districtsFor = (regionKey) => GHANA_REGIONS[regionKey]?.districts || [];
+// "Tamale", "Tamale Metro", "Tamale Metropolitan Assembly" all compare as "tamale"
+export const looseName = (s) => {
+  let v = String(s || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  let prev;
+  do {
+    prev = v;
+    v = v.replace(/\s+(metro|metropolis|metropolitan|municipal|municipality|district|assembly)$/, "").trim();
+  } while (v !== prev);
+  return v;
+};
+
+// the real key of a region inside the zones ("" when unknown)
+export const findRegionKey = (key, regions) => {
+  const r = R(regions);
+  if (r[key]) return key;
+  const k = zk(key);
+  return Object.keys(r).find((x) => zk(x) === k) || "";
+};
+
+export const regionOptionsFor = (regions) =>
+  Object.entries(R(regions)).map(([key, r]) => ({ key, name: r.name || key }));
+export const regionOptions = regionOptionsFor(null);
+
+export const isKnownRegion = (key, regions) => !!findRegionKey(key, regions);
+export const districtsFor = (regionKey, regions) =>
+  R(regions)[findRegionKey(regionKey, regions)]?.districts || [];
 
 // checkout only accepts addresses with these three
 export const isAddressSet = (a) => !!(a?.street && a?.city && a?.region);
 
+// Tries every place name from the GPS lookup (first = best). "Sagnarigu" or "Tamale" -> the district value.
+export function matchDistrictAny(regionKey, places, regions) {
+  const list = districtsFor(regionKey, regions);
+  const names = (Array.isArray(places) ? places : [places]).map(looseName).filter(Boolean);
+  for (const n of names) {
+    const hit = list.find((d) => looseName(d.label) === n || looseName(String(d.value).replace(/_/g, " ")) === n);
+    if (hit) return hit.value;
+  }
+  return "";
+}
+
 // "Tamale" (from the GPS lookup) -> "tamale_metro"
-export function matchDistrict(regionKey, cityText) {
+export function matchDistrict(regionKey, cityText, regions) {
+  const exact = matchDistrictAny(regionKey, [cityText], regions);
+  if (exact) return exact;
   const c = normCity(cityText);
   if (!c) return "";
-  const hit = districtsFor(regionKey).find((d) => {
+  const hit = districtsFor(regionKey, regions).find((d) => {
     const label = normCity(d.label);
-    const value = d.value.replace(/_/g, " ");
+    const value = String(d.value).replace(/_/g, " ");
     return label === c || label.startsWith(c) || c.startsWith(label) || value === c || value.startsWith(c);
   });
   return hit?.value || "";
 }
 
 // Saved address -> form state
-export function toForm(addr, fallbackPhone = "") {
+export function toForm(addr, fallbackPhone = "", regions) {
   const a = { ...EMPTY_ADDRESS, ...(addr || {}) };
-  const region = normRegion(a.region);
-  const known = isKnownRegion(region);
-  const districtOk = known && districtsFor(region).some((d) => d.value === a.city);
+  const norm = normRegion(a.region);
+  const key = findRegionKey(norm, regions);
+  const known = !!key;
+  const districtOk = known && districtsFor(key, regions).some((d) => d.value === a.city);
 
   return {
     phone: a.phone || fallbackPhone,
-    regionChoice: known ? region : region ? "other" : "",
-    regionText: known ? "" : region,
+    regionChoice: known ? key : norm ? "other" : "",
+    regionText: known ? "" : norm,
     district: districtOk ? a.city : "",
     cityText: known ? "" : a.city || "",
     street: a.street || "",

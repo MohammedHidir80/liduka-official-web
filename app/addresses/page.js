@@ -6,7 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
 import { saveAddress, clearAddress } from "@/lib/profile";
 import { getUserLocation } from "@/utils/getUserLocation";
-import { getDeliveryInfo } from "@/utils/getDeliveryInfo";
+import useDeliveryZones, { lookupDeliveryInfo } from "@/hooks/useDeliveryZones";
 import { districtLabel, regionLabel } from "@/utils/ghana";
 import { normRegion } from "@/utils/location";
 import {
@@ -15,7 +15,9 @@ import {
   isKnownRegion,
   regionOptions,
   districtsFor,
-  matchDistrict,
+  matchDistrictAny,
+  findRegionKey,
+  regionOptionsFor,
   toForm,
   fromForm,
   validateForm,
@@ -24,9 +26,9 @@ import {
   ChevronLeftIcon, HomeIcon, BriefcaseIcon, InfoIcon, TrashIcon, XIcon, MapPinIcon,
 } from "@/components/icons";
 
-function AddressEditor({ slotKey, title, address, user, onClose }) {
+function AddressEditor({ slotKey, title, address, user, regions, onClose }) {
   const { t } = useSettings();
-  const [form, setForm] = useState(() => toForm(address, user.phone || ""));
+  const [form, setForm] = useState(() => toForm(address, user.phone || "", regions));
   const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +42,7 @@ function AddressEditor({ slotKey, title, address, user, onClose }) {
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const known = form.regionChoice && form.regionChoice !== "other";
-  const districts = known ? districtsFor(form.regionChoice) : [];
+  const districts = known ? districtsFor(form.regionChoice, regions) : [];
 
   const handleDetect = async () => {
     setError("");
@@ -55,9 +57,11 @@ function AddressEditor({ slotKey, title, address, user, onClose }) {
         return;
       }
 
-      const region = normRegion(loc.region || "");
-      const regionKnown = isKnownRegion(region);
-      const district = regionKnown ? matchDistrict(region, loc.city) : "";
+      const detected = normRegion(loc.region || "");
+      const regionKey = findRegionKey(detected, regions);
+      const regionKnown = !!regionKey;
+      const region = regionKnown ? regionKey : detected;
+      const district = regionKnown ? matchDistrictAny(regionKey, [loc.city, ...(loc.places || [])], regions) : "";
 
       setForm((f) => ({
         ...f,
@@ -156,7 +160,7 @@ function AddressEditor({ slotKey, title, address, user, onClose }) {
               className="input"
             >
               <option value="">Select region</option>
-              {regionOptions.map((r) => (
+              {regionOptionsFor(regions).map((r) => (
                 <option key={r.key} value={r.key}>
                   {r.name}
                 </option>
@@ -266,6 +270,7 @@ export default function AddressesPage() {
   const { user } = useAuth();
   const { t } = useSettings();
   const [editing, setEditing] = useState(null);
+  const { regions } = useDeliveryZones(user?.country || "GH");
 
   if (!user) return null;
 
@@ -308,7 +313,7 @@ export default function AddressesPage() {
       {slots.map(({ key, title, Icon }) => {
         const addr = user.addresses?.[key];
         const set = isAddressSet(addr);
-        const noDelivery = set && getDeliveryInfo(normRegion(addr.region), addr.city)?.available === false;
+        const noDelivery = set && lookupDeliveryInfo(regions, normRegion(addr.region), addr.city)?.available === false;
 
         return (
           <div
@@ -324,7 +329,7 @@ export default function AddressesPage() {
               {set ? (
                 <>
                   <p className="truncate text-xs text-ink-500">
-                    {[addr.street, districtLabel(addr.region, addr.city), regionLabel(addr.region)]
+                    {[addr.street, districtLabel(addr.region, addr.city, regions), regionLabel(addr.region, regions)]
                       .filter(Boolean)
                       .join(", ")}
                   </p>
@@ -368,13 +373,14 @@ export default function AddressesPage() {
         </p>
       </div>
 
-      {editingSlot && (
+      {editingSlot && regions && (
         <AddressEditor
           key={editingSlot.key}
           slotKey={editingSlot.key}
           title={editingSlot.title}
           address={user.addresses?.[editingSlot.key]}
           user={user}
+          regions={regions}
           onClose={() => setEditing(null)}
         />
       )}
