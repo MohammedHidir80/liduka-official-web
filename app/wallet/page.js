@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { useWallet } from "@/context/WalletContext";
 import { useAuth } from "@/context/AuthContext";
 import useTransactions from "@/hooks/useTransactions";
@@ -17,6 +19,25 @@ const QUICK = {
 };
 const MINS = { GHS: 1, NGN: 100, KES: 50, ZAR: 10 }; // same minimums as the server
 const MAX_DEPOSIT = 1000000;
+
+// Which countries can deposit (same rule as the server; settings/paymentMethods overrides it). Only Ghana (Paystack) is open today.
+const CODE_BY_CURRENCY = { GHS: "GH", NGN: "NG", KES: "KE", ZAR: "ZA" };
+const DEFAULT_METHODS = { GH: { provider: "paystack", enabled: true } };
+let methodsCache = null;
+function useDepositMethod(code) {
+  const [methods, setMethods] = useState(methodsCache);
+  useEffect(() => {
+    if (methodsCache) return;
+    let alive = true;
+    getDoc(doc(db, "settings", "paymentMethods"))
+      .then((s) => ({ ...DEFAULT_METHODS, ...(s.exists() ? s.data() : {}) }))
+      .catch(() => DEFAULT_METHODS)
+      .then((m) => { methodsCache = m; if (alive) setMethods(m); });
+    return () => { alive = false; };
+  }, []);
+  const m = methods?.[code];
+  return { checking: !methods, enabled: !!(m && m.enabled && m.provider) };
+}
 
 // Refunds put money back, so they count as credits (mobile shows them as debits)
 const isCredit = (tx) => tx.type === "credit" || tx.type === "refund";
@@ -40,6 +61,8 @@ function DetailRow({ label, children }) {
 export default function WalletPage() {
   const { user } = useAuth();
   const CURRENCY = user?.currency || "GHS"; // the account's currency (the server also enforces it)
+  const COUNTRY = String(user?.countryCode || CODE_BY_CURRENCY[CURRENCY] || "").toUpperCase();
+  const deposit = useDepositMethod(COUNTRY);
   const MIN_DEPOSIT = MINS[CURRENCY] || 1;
   const QUICK_AMOUNTS = QUICK[CURRENCY] || QUICK.GHS;
   const money = (n) => formatPrice(n, CURRENCY);
@@ -124,6 +147,14 @@ export default function WalletPage() {
       </div>
 
       {/* Deposit */}
+      {deposit.checking ? (
+        <div className="mb-8 h-32 animate-pulse rounded-2xl bg-ink-100" />
+      ) : !deposit.enabled ? (
+        <div className="card mb-8 p-6 text-center">
+          <p className="text-sm font-extrabold text-ink-900">Deposits aren&apos;t available in your country yet</p>
+          <p className="mt-1 text-xs text-ink-500">We&apos;re working on it. You can still browse, and your balance and history show here.</p>
+        </div>
+      ) : (
       <div className="card mb-8 p-5">
         <h2 className="mb-4 flex items-center gap-2 text-sm font-bold text-ink-900">
           <CreditCardIcon size={18} className="text-brand-600" />
@@ -194,6 +225,7 @@ export default function WalletPage() {
           </button>
         </form>
       </div>
+      )}
 
       {/* History */}
       <div>
