@@ -3,13 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
 import { getAuthError } from "@/lib/auth";
-import { findInvite, claimInvite } from "@/lib/vendorInvites";
-import { getGeoCurrency } from "@/utils/getGeoCurrency";
 import { getUserLocation } from "@/utils/getUserLocation";
 import { normalizePhone, isValidPhone } from "@/utils/phone";
 import AuthHero from "@/components/AuthHero";
@@ -117,14 +113,8 @@ export default function VendorAuthPage() {
     setLoading(true);
     try {
       if (isSignUp) {
-        // 1) Check the code before creating anything (same as mobile)
-        const inviteRef = await findInvite(inviteCode);
-
-        // 2) Currency by IP and shop location by GPS
-        const [geoInfo, userLocation] = await Promise.all([
-          getGeoCurrency(),
-          getUserLocation(),
-        ]);
+        // Shop location by GPS. The country, the invite code and the account are all checked and created on the server.
+        const userLocation = await getUserLocation();
 
         if (!userLocation?.region) {
           const go = window.confirm(
@@ -134,29 +124,16 @@ export default function VendorAuthPage() {
           if (!go) return;
         }
 
-        // 3) Create the account. The invite is claimed in the middle of it, and the
-        //    account is removed again if someone else took the code first.
+        // The server checks the invite and creates the account (or says why not)
         const newUser = await signup({
           name: fullName,
           email,
           phone: phoneNorm,
           password,
           role: "vendor",
-          geoInfo,
           userLocation,
-          beforeProfile: (u) => claimInvite(inviteRef, u.uid),
+          inviteCode,
         });
-
-        try {
-          await addDoc(collection(db, "notifications", newUser.uid, "userNotifications"), {
-            type: "welcome_vendor",
-            message: "🎉 Welcome to the Vendor Hub!",
-            read: false,
-            createdAt: serverTimestamp(),
-          });
-        } catch (err) {
-          console.log("Notification error:", err);
-        }
 
         router.replace(`/vendor/verify-email?email=${encodeURIComponent(email.trim())}`);
       } else {
@@ -242,7 +219,7 @@ export default function VendorAuthPage() {
           )}
 
           <form onSubmit={handleAuth} className="space-y-5" noValidate>
-            {isSignUp && <DetectedCountry onResult={setGeo} />}
+            {isSignUp && <DetectedCountry vendor onResult={setGeo} />}
 
             {/* Email */}
             <div>

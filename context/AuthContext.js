@@ -126,8 +126,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signup = useCallback(
-  ({ name, email, phone, password, role = "buyer", geoInfo, userLocation, beforeProfile }) =>
-    signUp({ fullName: name, email, phone, password, role, geoInfo, userLocation, beforeProfile }),
+  ({ name, email, phone, password, role = "buyer", userLocation, inviteCode }) =>
+    signUp({ fullName: name, email, phone, password, role, userLocation, inviteCode }),
   []
 );
 
