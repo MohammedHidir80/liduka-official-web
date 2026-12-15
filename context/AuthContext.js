@@ -13,6 +13,7 @@ import { auth, db } from "@/lib/firebase";
 import {
   signUp,
   signIn,
+  signInWithGoogle,
   logOut,
   resendVerification,
  
@@ -136,6 +137,8 @@ export function AuthProvider({ children }) {
     []
   );
 
+  const loginWithGoogle = useCallback((userLocation) => signInWithGoogle(userLocation), []);
+
   const logout = useCallback(() => logOut(), []);
 
   // Writes to Firestore; the snapshot listener updates `user` automatically
@@ -157,6 +160,7 @@ export function AuthProvider({ children }) {
     isBuyer: user?.role === "buyer",
     signup,
     loginWithCredentials,
+    loginWithGoogle,
     resendVerification,
     refreshUser,
     forceLogin: refreshUser, // old name, kept so nothing crashes

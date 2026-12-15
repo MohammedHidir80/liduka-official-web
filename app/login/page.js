@@ -3,12 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
 import { getAuthError } from "@/lib/auth";
-import { getGeoCurrency } from "@/utils/getGeoCurrency";
 import { getUserLocation } from "@/utils/getUserLocation";
 import {
   MailIcon, LockIcon, UserCircleIcon, EyeIcon, EyeOffIcon,
@@ -67,11 +64,12 @@ const STRENGTH = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, ready, loginWithCredentials, signup } = useAuth();
+  const { user, ready, loginWithCredentials, loginWithGoogle, signup } = useAuth();
   const { t } = useSettings();
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [notice, setNotice] = useState(null); // { type, title, message }
 
   const [email, setEmail] = useState("");
@@ -113,8 +111,8 @@ export default function LoginPage() {
           pwCheck.common
             ? "That password is too common. Pick something only you would know."
             : pwCheck.personal
-            ? "Your password shouldn't contain your name or email."
-            : "Use at least 8 characters with a lowercase letter, an uppercase letter and a number."
+              ? "Your password shouldn't contain your name or email."
+              : "Use at least 8 characters with a lowercase letter, an uppercase letter and a number."
         );
       if (geo !== "ok") return fail("Country", geo === "unsupported" ? "Liduka isn't available in your country yet." : "We need to confirm your country first. Please wait or tap Retry.");
     } else if (!email.trim() || !password.trim()) {
@@ -125,38 +123,19 @@ export default function LoginPage() {
 
     try {
       if (isSignUp) {
-        const [geoInfo, userLocation] = await Promise.all([
-          getGeoCurrency(),
-          getUserLocation(),
-        ]);
+        const userLocation = await getUserLocation();
 
         // Strip spaces and a leading 0 (0241234567 -> 241234567)
         const localPhone = phone.replace(/\D/g, "").replace(/^0+/, "");
 
-        const newUser = await signup({
+        await signup({
           name: fullName,
           email,
           phone: localPhone ? `${dialCode}${localPhone}` : "",
           password,
           role: "buyer",
-          geoInfo,
           userLocation,
         });
-
-        // Welcome notification (same doc shape as mobile)
-        try {
-          await addDoc(
-            collection(db, "notifications", newUser.uid, "userNotifications"),
-            {
-              type: "welcome",
-              message: "Welcome to the Liduka marketplace! We are happy to have you.",
-              read: false,
-              createdAt: serverTimestamp(),
-            }
-          );
-        } catch (err) {
-          console.log("Notification error:", err);
-        }
 
         router.replace(`/verify-email?email=${encodeURIComponent(email.trim())}`);
       } else {
@@ -175,6 +154,22 @@ export default function LoginPage() {
     }
   };
 
+  const handleGoogle = async () => {
+    setNotice(null);
+    setGoogleBusy(true);
+    try {
+      await loginWithGoogle(await getUserLocation().catch(() => null));
+      router.replace("/");
+    } catch (err) {
+      if (err?.code === "auth/popup-closed-by-user" || err?.code === "auth/cancelled-popup-request") return;
+      console.log("Google sign-in error:", err);
+      const { title, message } = getAuthError(err);
+      fail(title, message);
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
   const toggleMode = () => {
     setIsSignUp((v) => !v);
     setNotice(null);
@@ -186,12 +181,12 @@ export default function LoginPage() {
 
       <div className="relative z-10 mx-auto -mt-12 w-full max-w-md px-4 pb-12">
         <div className="rounded-3xl bg-white p-6 shadow-card sm:p-8">
-              <h2 className="mb-1 text-2xl font-extrabold text-ink-900">
-                {isSignUp ? t.authTitleUp : t.authTitleIn}
-              </h2>
-              <p className="mb-6 text-sm text-ink-500">
-                {isSignUp ? t.authSubUp : t.authSubIn}
-              </p>
+          <h2 className="mb-1 text-2xl font-extrabold text-ink-900">
+            {isSignUp ? t.authTitleUp : t.authTitleIn}
+          </h2>
+          <p className="mb-6 text-sm text-ink-500">
+            {isSignUp ? t.authSubUp : t.authSubIn}
+          </p>
 
           {notice && (
             <div
@@ -302,6 +297,18 @@ export default function LoginPage() {
             </button>
           </form>
 
+          {/* Google */}
+          <div className="my-5 flex items-center gap-3 text-xs font-semibold text-ink-400">
+            <span className="h-px flex-1 bg-ink-100" /> or <span className="h-px flex-1 bg-ink-100" />
+          </div>
+          <button type="button" onClick={handleGoogle} disabled={googleBusy || loading} className="btn-outline flex w-full items-center justify-center gap-2.5 py-3">
+            <img src="/icons/google.png" alt="" className="h-5 w-5 object-contain" />
+            {googleBusy ? "Opening Google..." : "Continue with Google"}
+          </button>
+          <p className="mt-2 text-center text-[11px] text-ink-400">
+            Buyers only. We'll use your country to set your currency.
+          </p>
+
           {/* Forgot password (sign in only) */}
           {!isSignUp && (
             <div className="mt-4 text-center">
@@ -320,7 +327,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-{/* Vendor link */}
+        {/* Vendor link */}
         <div className="mt-8 text-center text-sm">
           <span className="text-ink-500">{t.vendorPrompt} </span>
           <Link href="/vendor/login" className="font-bold text-brand-600 hover:underline">
