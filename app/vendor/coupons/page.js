@@ -45,7 +45,10 @@ export default function VendorCouponsPage() {
 
   return (
     <div className="container-page max-w-2xl space-y-6 py-6">
-      <h1 className="text-2xl font-bold text-ink-900">Coupons</h1>
+      <div className="flex items-center gap-3">
+        <img src="/icons/coupon.svg" alt="" className="h-12 w-12 shrink-0 object-contain" />
+        <h1 className="text-2xl font-bold text-ink-900">Coupons</h1>
+      </div>
 
       <form onSubmit={submit} className="card space-y-3 p-4">
         <h2 className="font-semibold">Create coupon</h2>
@@ -85,9 +88,13 @@ export default function VendorCouponsPage() {
       <section className="space-y-3">
         <h2 className="font-semibold">Your coupons</h2>
         {loading ? <p className="text-ink-500">Loading…</p> : coupons.length === 0 ? (
-          <div className="card p-6 text-center text-ink-500">No coupons yet.</div>
+          <div className="card flex flex-col items-center gap-2 p-6 text-center text-ink-500">
+            <img src="/icons/coupon.svg" alt="" className="h-20 w-20 object-contain" />
+            No coupons yet.
+          </div>
         ) : coupons.map((c) => (
           <div key={c.id} className="card flex items-center gap-3 p-4">
+            <img src="/icons/coupon.svg" alt="" className="h-10 w-10 shrink-0 object-contain" />
             <div className="min-w-0 flex-1">
               <p className="font-mono text-lg font-bold">{c.code}</p>
               <p className="text-sm">{c.discountValue}% off · {c.appliesTo ? `Applies to: ${c.appliesTo.join(", ")}` : "All products"}</p>

@@ -5,6 +5,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 
+// Logos live in public/assets. The codes stay the same as before (the server uses them).
 const PROVIDERS = {
   bank: [
     { name: "GCB Bank", code: "GCB" },
@@ -13,11 +14,12 @@ const PROVIDERS = {
     { name: "Cal Bank", code: "CAL" },
   ],
   mobile_money: [
-    { name: "MTN Mobile Money", code: "MTN" },
-    { name: "Vodafone Cash", code: "VODAFONE" },
-    { name: "AirtelTigo Money", code: "AIRTELTIGO" },
+    { name: "MTN MoMo", code: "MTN", logo: "/assets/mtn.jpg" },
+    { name: "Telecel Cash", code: "VODAFONE", logo: "/assets/telecel.png" },
+    { name: "AT Money", code: "AIRTELTIGO", logo: "/assets/at.png" },
   ],
 };
+const OTHER = "OTHER"; // a bank that is not in the list: the person types its name
 
 export default function PayoutSetupPage() {
   const [type, setType] = useState("mobile_money");
@@ -25,6 +27,7 @@ export default function PayoutSetupPage() {
   const [accountName, setAccountName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [password, setPassword] = useState("");
+  const [bankName, setBankName] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -37,8 +40,15 @@ export default function PayoutSetupPage() {
         const d = s.data();
         setAccountName(d.accountName || "");
         setAccountNumber(d.accountNumber || "");
-        setType(d.providerType || "mobile_money");
-        setProvider({ name: d.providerName, code: d.providerCode });
+        const t = d.providerType || "mobile_money";
+        setType(t);
+        const listed = PROVIDERS[t]?.find((p) => p.code === d.providerCode);
+        if (t === "bank" && !listed) {
+          setProvider({ name: "Other bank", code: OTHER });
+          setBankName(d.providerName || "");
+        } else {
+          setProvider(listed || { name: d.providerName, code: d.providerCode });
+        }
       }
       setLoading(false);
     });
@@ -49,6 +59,8 @@ export default function PayoutSetupPage() {
     setMsg(null);
     if (!accountName.trim() || !accountNumber.trim() || !provider || !password)
       return setMsg({ text: "Please complete all fields, including your password." });
+    const isOther = type === "bank" && provider.code === OTHER;
+    if (isOther && bankName.trim().length < 2) return setMsg({ text: "Enter the name of your bank." });
     const digits = accountNumber.replace(/\s/g, "");
     if (!/^\d+$/.test(digits) || (type === "mobile_money" ? digits.length !== 10 : digits.length < 8 || digits.length > 16))
       return setMsg({ text: type === "mobile_money" ? "Mobile money numbers have 10 digits." : "Enter a valid bank account number." });
@@ -64,7 +76,7 @@ export default function PayoutSetupPage() {
       await setDoc(doc(db, "payoutDetails", user.uid), {
         accountName: accountName.trim(),
         accountNumber: digits,
-        providerName: provider.name,
+        providerName: isOther ? bankName.trim() : provider.name,
         providerCode: provider.code,
         providerType: type,
         updatedAt: serverTimestamp(),
@@ -94,17 +106,39 @@ export default function PayoutSetupPage() {
 
         <div className="grid grid-cols-2 gap-2">
           {[["mobile_money", "📱 Mobile money"], ["bank", "🏦 Bank"]].map(([k, label]) => (
-            <button type="button" key={k} onClick={() => { setType(k); setProvider(null); }}
+            <button type="button" key={k} onClick={() => { setType(k); setProvider(null); setBankName(""); }}
               className={type === k ? "btn-primary" : "btn-outline"}>{label}</button>
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          {PROVIDERS[type].map((p) => (
-            <button type="button" key={p.code} onClick={() => setProvider(p)}
-              className={provider?.code === p.code ? "btn-primary" : "btn-outline"}>{p.name}</button>
-          ))}
-        </div>
+        {type === "mobile_money" ? (
+          <div className="grid grid-cols-3 gap-2">
+            {PROVIDERS.mobile_money.map((p) => (
+              <button type="button" key={p.code} onClick={() => setProvider(p)}
+                className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center text-xs font-bold transition ${
+                  provider?.code === p.code ? "border-brand-600 bg-brand-50 text-brand-700" : "border-ink-200 bg-white text-ink-700 hover:border-ink-300"
+                }`}>
+                <img src={p.logo} alt="" className="h-12 w-12 rounded-lg object-contain" />
+                {p.name}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {PROVIDERS.bank.map((p) => (
+                <button type="button" key={p.code} onClick={() => setProvider(p)}
+                  className={provider?.code === p.code ? "btn-primary" : "btn-outline"}>{p.name}</button>
+              ))}
+              <button type="button" onClick={() => setProvider({ name: "Other bank", code: OTHER })}
+                className={`col-span-2 ${provider?.code === OTHER ? "btn-primary" : "btn-outline"}`}>Other bank</button>
+            </div>
+            {provider?.code === OTHER && (
+              <input className="input" placeholder="Bank name (e.g. Fidelity Bank)" value={bankName}
+                onChange={(e) => setBankName(e.target.value)} maxLength={60} />
+            )}
+          </>
+        )}
 
         <input className="input" type="password" placeholder="Confirm with your password" value={password}
           onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
