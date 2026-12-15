@@ -72,6 +72,16 @@ function Splash() {
   );
 }
 
+// a page without the top bar and bottom nav (login, terms) still gets the footer
+function PlainPage({ children }) {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <div className="flex-1">{children}</div>
+      <Footer />
+    </div>
+  );
+}
+
 export default function AppShell({ children }) {
   const { user, ready } = useAuth();
   const maint = useMaintenance(user?.uid);
@@ -156,10 +166,11 @@ export default function AppShell({ children }) {
   const blocked = ready && user ? blockInfo(user) : null;
   if (blocked) return <AccountBlocked info={blocked} />;
 
-  if (isPublicRoute) return <>{children}</>; // terms etc. never wait for sign-in
+  // terms etc. never wait for sign-in. The footer is on every page.
+  if (isPublicRoute) return <PlainPage>{children}</PlainPage>;
   if (!ready) return <Splash />;
   if (redirectTo) return <Splash />;
-  if (isAuthRoute) return <>{children}</>;
+  if (isAuthRoute) return <PlainPage>{children}</PlainPage>;
 
   return (
     <div className="flex min-h-dvh flex-col">
