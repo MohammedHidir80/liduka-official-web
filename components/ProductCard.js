@@ -35,6 +35,11 @@ export default function ProductCard({ product, vendor, onAddToCart, badges = [] 
       ? formatPrice(product.oldPrice, product.currency || "GHS")
       : null);
 
+  // Rating and review count. useProducts prepares `rating` / `reviews`; older product objects may carry the stored
+  // names instead (averageRating / ratingsCount, or rating / ratingCount), so read whichever is there.
+  const rating = Number(product.rating ?? product.averageRating) || 0;
+  const reviews = Number(product.reviews ?? product.ratingsCount ?? product.ratingCount ?? product.reviewCount) || 0;
+
   const discount =
     product.discount ??
     (product.oldPrice > product.price
@@ -123,11 +128,11 @@ export default function ProductCard({ product, vendor, onAddToCart, badges = [] 
           </div>
 
           <div className="flex min-h-[1rem] items-center gap-1 text-[11px] font-semibold text-ink-500">
-            {product.reviews > 0 ? (
+            {reviews > 0 ? (
               <>
                 <StarFilledIcon size={12} className="text-amber-500" />
-                {Number(product.rating).toFixed(1)}
-                <span className="font-normal text-ink-400">({product.reviews})</span>
+                {rating.toFixed(1)}
+                <span className="font-normal text-ink-400">({reviews})</span>
               </>
             ) : (
               <span className="font-normal text-ink-400">No reviews yet</span>
