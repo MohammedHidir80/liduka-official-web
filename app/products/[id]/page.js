@@ -331,6 +331,13 @@ function ProductView({ product, vendor, reviewsState }) {
             )}
           </div>
 
+          {/* The vendor's own price, shown to everyone when it differs from the converted price above (same numbers as Google Shopping) */}
+          {!onWs && formatPrice(product.price, cur) !== product.displayPrice && (
+            <p className="-mt-4 mb-6 text-xs text-ink-500">
+              Vendor price: <span className="font-semibold">{formatPrice(product.price, cur)}</span>. Shown above in your currency.
+            </p>
+          )}
+
           {ws && (
             <div
               className={`mb-6 rounded-xl border px-4 py-3 text-sm font-bold ${

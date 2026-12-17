@@ -3,7 +3,7 @@
 // the app that reads the link sees the product photo, name and price. It does not change how the page looks.
 // It reads the product with the public Firestore REST API (no login), so product reads must be public in your Firestore rules.
 
-const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://liduka-official-web.vercel.app").replace(/\/$/, "");
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://liduka.com").replace(/\/$/, "");
 const PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "marketplaceapp-68f1a";
 const SYMBOL = { GHS: "₵", NGN: "₦", KES: "KSh ", ZAR: "R" };
 
@@ -22,6 +22,8 @@ async function getProduct(id) {
       currency: val(f.currency) || "GHS",
       status: val(f.status) || "active",
       image: images[0] || val(f.image) || val(f.imageUrl) || "",
+      images,
+      totalStock: Number(val(f.totalStock) ?? val(f.stock) ?? 0) || 0,
     };
   } catch {
     return null;
@@ -49,6 +51,34 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default function ProductLayout({ children }) {
-  return children;
+// The product page itself works out the price in the shopper's currency in the browser. Search engines and Google
+// Merchant Center read THIS instead: the product with the vendor's own price and currency, the same numbers we send to
+// Google Merchant Center. It is the same for every visitor (no special treatment for crawlers).
+export default async function ProductLayout({ children, params }) {
+  const { id } = await params;
+  const p = await getProduct(id);
+  const live = p && p.name && p.price > 0 && p.status === "active";
+  const ld = live && {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: p.name,
+    description: p.description ? p.description.replace(/\s+/g, " ").slice(0, 500) : p.name,
+    image: p.images.length ? p.images.slice(0, 5) : p.image ? [p.image] : undefined,
+    sku: id,
+    url: `${SITE}/products/${id}`,
+    offers: {
+      "@type": "Offer",
+      url: `${SITE}/products/${id}`,
+      price: p.price.toFixed(2),
+      priceCurrency: p.currency,
+      itemCondition: "https://schema.org/NewCondition",
+      availability: p.totalStock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+    },
+  };
+  return (
+    <>
+      {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
+      {children}
+    </>
+  );
 }
