@@ -26,6 +26,7 @@ const GUEST_LINKS = [
   { href: "/vendor/login", label: "Vendor login" },
 ];
 const HELP = [
+  { href: "/blog", label: "Blog" },
   { href: `mailto:${SUPPORT}`, label: "Contact support", external: true },
   { href: "/terms", label: "Terms & Privacy" },
 ];
