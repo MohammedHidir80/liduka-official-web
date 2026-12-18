@@ -6,6 +6,7 @@ import { addDoc, updateDoc, getDoc, getDocs, collection, doc, serverTimestamp } 
 import { auth, db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { uploadToR2 } from "@/lib/r2";
+import ImageCropper from "@/components/ImageCropper";
 import { buildVariants, emptyVariant, validateVariants } from "@/lib/vendorProducts";
 
 // Delivery size decides the delivery fee. Keep these keys in sync with the mobile app and the delivery pricing settings.
@@ -72,6 +73,7 @@ export default function AddProductPage() {
   const [subcategories, setSubcategories] = useState([]);
   const [images, setImages] = useState([]); // File[] max 3
   const [video, setVideo] = useState(null);
+  const [cropQueue, setCropQueue] = useState([]); // images waiting to be cropped
   const [variants, setVariants] = useState([emptyVariant()]);
   const [wsOn, setWsOn] = useState(false);
   const [wsMin, setWsMin] = useState("");
@@ -101,7 +103,7 @@ export default function AddProductPage() {
       if (f.size > MAX_IMG) { setError("Images must be under 10MB."); continue; }
       ok.push(f);
     }
-    setImages((p) => [...p, ...ok].slice(0, 3));
+    setCropQueue((q) => [...q, ...ok.slice(0, Math.max(0, 3 - images.length - q.length))]);
   };
 
   const pickVideo = async (file) => {
@@ -279,15 +281,15 @@ export default function AddProductPage() {
           <p className="mb-4 text-sm text-ink-500">Add up to 3 images. The first image is the main product photo.</p>
           <div className="mb-4 grid grid-cols-3 gap-2.5">
             {images.map((f, i) => (
-              <div key={i} className="relative aspect-square overflow-hidden rounded-2xl">
+              <div key={i} className="relative aspect-[4/3] overflow-hidden rounded-2xl">
                 <Thumb file={f} className="h-full w-full object-cover" />
                 <button type="button" onClick={() => setImages((p) => p.filter((_, j) => j !== i))}
                   className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/50 text-sm text-white" aria-label="Remove image">×</button>
                 {i === 0 && <span className="absolute left-1 top-1 rounded bg-brand-600 px-1.5 py-0.5 text-[9px] font-black text-white">MAIN</span>}
               </div>
             ))}
-            {images.length < 3 && (
-              <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-100 bg-white">
+            {images.length + cropQueue.length < 3 && (
+              <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-100 bg-white">
                 <span className="text-3xl leading-none text-brand-600">+</span>
                 <span className="mt-1 text-[11px] text-ink-500">Add Image</span>
                 <input type="file" accept="image/*" multiple hidden onChange={(e) => { addImages(e.target.files); e.target.value = ""; }} />
@@ -406,6 +408,12 @@ export default function AddProductPage() {
             ✨ Once confirmed, this product goes live immediately in your storefront.
           </div>
         </div>
+      )}
+
+      {cropQueue.length > 0 && (
+        <ImageCropper key={cropQueue[0].name + cropQueue[0].size} file={cropQueue[0]}
+          onCancel={() => setCropQueue((q) => q.slice(1))}
+          onDone={(f) => { setImages((p) => [...p, f].slice(0, 3)); setCropQueue((q) => q.slice(1)); }} />
       )}
 
       {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</p>}
