@@ -15,7 +15,7 @@ function ShareBar({ title, slug }) {
   const links = [
     { name: "Facebook", icon: "/icons/facebook.png", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
     { name: "X", icon: "/icons/x.png", href: `https://twitter.com/intent/tweet?url=${u}&text=${t}` },
-    { name: "WhatsApp", icon: "", emoji: "💬", href: `https://wa.me/?text=${t}%20${u}` },
+    { name: "WhatsApp", icon: "/icons/whatsapp.jpg", href: `https://wa.me/?text=${t}%20${u}` },
   ];
   const copy = async () => {
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { window.prompt("Copy this link", url); }
