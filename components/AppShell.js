@@ -35,10 +35,10 @@ const AUTH_ROUTES = [
 const PUBLIC_ROUTES = ["/terms", "/auth/action"];
 
 // Guests can look around here (inside the normal shell). Login is only asked when they interact: cart, buy, save, follow.
-const GUEST_ROUTES = ["/products", "/vendors", "/blog"];
+const GUEST_ROUTES = ["/products", "/vendors", "/blog", "/reels"];
 
 // Logged-in pages both roles may open (adjust to your routes)
-const SHARED_ROUTES = ["/customer-service", "/notifications", "/blog"];
+const SHARED_ROUTES = ["/customer-service", "/notifications", "/blog", "/reels"];
 
 const isUnder = (path, base) => path === base || path.startsWith(base + "/");
 

@@ -8,6 +8,16 @@ import { useNotifications } from "@/context/NotificationContext";
 import usePendingOrders from "@/hooks/usePendingOrders";
 import { HomeIcon, BagIcon, HeartIcon, UserIcon, PlusIcon } from "./icons";
 
+// Reels tab icon (a play button in a rounded frame), same props as the other icons
+function ReelsIcon({ size = 22, strokeWidth = 1.8 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <path d="M10 8.5v7l6-3.5-6-3.5z" />
+    </svg>
+  );
+}
+
 export default function BottomNav() {
   const pathname = usePathname();
   const { user } = useAuth();
@@ -20,6 +30,7 @@ export default function BottomNav() {
 
   const buyerTabs = [
     { href: "/", label: t.home, Icon: HomeIcon, exact: true },
+    { href: "/reels", label: t.reels || "Reels", Icon: ReelsIcon },
     { href: "/orders", label: t.orders, Icon: BagIcon },
     { href: "/saved", label: t.saved, Icon: HeartIcon },
     { href: "/profile", label: t.profile, Icon: UserIcon },
@@ -47,7 +58,7 @@ export default function BottomNav() {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-100 bg-white/95 backdrop-blur shadow-nav md:hidden">
-      <ul className="safe-bottom grid grid-cols-4 pt-2">
+      <ul className={`safe-bottom grid ${tabs.length === 5 ? "grid-cols-5" : "grid-cols-4"} pt-2`}>
         {tabs.map((tab) => {
           const active = isActive(tab);
           const Icon = tab.Icon;

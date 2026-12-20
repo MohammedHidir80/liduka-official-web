@@ -1,0 +1,189 @@
+"use client";
+// app/reels/page.js — vertical video feed. One video plays at a time, muted until the viewer taps the speaker.
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
+import { useSave } from "@/context/SaveContext";
+import { askLogin } from "@/components/LoginPrompt";
+import { formatPrice, getExchangeRate } from "@/utils/currency";
+import useWebReels from "@/hooks/useWebReels";
+
+const Icon = ({ d, fill = "none", size = 26 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+const HEART = "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z";
+const SPEAKER = "M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14";
+const MUTED = "M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6";
+const CLOSE = "M18 6 6 18M6 6l12 12";
+
+function Reel({ item, index, active, near, muted, display, saved, followed, onSave, onFollow, onTap, paused }) {
+  const ref = useRef(null);
+  const [failed, setFailed] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const cover = item.images[0];
+
+  // play only the reel that is on screen
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    v.muted = muted;
+    if (active && !paused && !failed) {
+      v.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+    } else {
+      v.pause();
+      if (!active) { try { v.currentTime = 0; } catch {} }
+    }
+  }, [active, paused, muted, failed]);
+
+  return (
+    <section data-index={index} className="relative h-dvh w-full snap-start snap-always overflow-hidden bg-black">
+      <div className="relative mx-auto h-full w-full max-w-[460px] bg-black">
+        {near && !failed ? (
+          <video
+            ref={ref}
+            src={item.video}
+            poster={cover}
+            loop
+            playsInline
+            muted
+            preload={active ? "auto" : "metadata"}
+            onError={() => setFailed(true)}
+            onClick={onTap}
+            className="h-full w-full object-contain"
+          />
+        ) : cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={cover} alt={item.name} className="h-full w-full object-contain" />
+        ) : null}
+
+        {failed && <span className="absolute left-1/2 top-24 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-white">Video unavailable on this device</span>}
+        {active && blocked && !paused && (
+          <button onClick={onTap} className="absolute inset-0 grid place-items-center text-5xl text-white/90" aria-label="Play">▶</button>
+        )}
+        {active && paused && <div className="pointer-events-none absolute inset-0 grid place-items-center text-6xl text-white/80">❚❚</div>}
+
+        {/* bottom shade + info */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 pb-6">
+          <div className="min-w-0 flex-1 text-white">
+            {item.vendorName && (
+              <Link href={`/vendors/${item.vendorId}`} className="block truncate text-sm font-extrabold">@{item.vendorName}</Link>
+            )}
+            <p className="mt-1 line-clamp-2 break-words text-[15px] font-bold leading-snug">{item.name}</p>
+            <p className="mt-1 text-lg font-black">{display}</p>
+            <Link href={`/products/${item.id}`} className="mt-3 inline-block rounded-full bg-brand-600 px-5 py-2.5 text-sm font-black text-white">View product</Link>
+          </div>
+          <div className="flex flex-col items-center gap-5 text-white">
+            <button onClick={() => onSave(item)} aria-label={saved ? "Remove from saved" : "Save"} className={`grid h-12 w-12 place-items-center rounded-full bg-black/40 backdrop-blur active:scale-90 ${saved ? "text-rose-500" : ""}`}>
+              <Icon d={HEART} fill={saved ? "currentColor" : "none"} />
+            </button>
+            {item.vendorId && (
+              <button onClick={() => onFollow(item)} className={`rounded-full px-3 py-2 text-xs font-extrabold backdrop-blur ${followed ? "bg-white/25 text-white" : "bg-white text-ink-900"}`}>
+                {followed ? "Following" : "Follow"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function ReelsPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { isProductSaved, toggleSaveProduct, isVendorSaved, toggleSaveVendor } = useSave();
+  const cur = user?.currency || "GHS";
+  const { items, loading, loadingMore, error, loadMore, retry } = useWebReels(user?.countryCode);
+
+  const [feed, setFeed] = useState("all"); // "all" | "for-you" (vendors you follow)
+  const [muted, setMuted] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [active, setActive] = useState(0);
+  const [rates, setRates] = useState({});
+  const scroller = useRef(null);
+
+  const reels = useMemo(() => (feed === "for-you" ? items.filter((p) => isVendorSaved(p.vendorId)) : items), [items, feed, isVendorSaved]);
+
+  // prices in the buyer's own currency
+  useEffect(() => {
+    const bases = [...new Set(items.map((p) => p.currency))].filter((b) => b !== cur && !(`${b}_${cur}` in rates));
+    if (!bases.length) return;
+    let off = false;
+    Promise.all(bases.map(async (b) => [`${b}_${cur}`, await getExchangeRate(b, cur)])).then((pairs) => { if (!off) setRates((r) => ({ ...r, ...Object.fromEntries(pairs) })); });
+    return () => { off = true; };
+  }, [items, cur]); // eslint-disable-line
+  const priceOf = (p) => {
+    const rate = p.currency === cur ? 1 : rates[`${p.currency}_${cur}`];
+    return rate ? formatPrice(p.price * rate, cur) : formatPrice(p.price, p.currency);
+  };
+
+  // which reel is on screen
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { setActive(Number(e.target.dataset.index)); setPaused(false); } }),
+      { root, threshold: 0.7 }
+    );
+    root.querySelectorAll("section[data-index]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [reels.length, feed, loading]);
+
+  useEffect(() => { if (reels.length && active >= reels.length - 3) loadMore(); }, [active, reels.length]); // eslint-disable-line
+  useEffect(() => { setActive(0); scroller.current?.scrollTo({ top: 0 }); }, [feed]);
+
+  // lock the page behind the feed so only the reels scroll
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  const onSave = (p) => (user ? toggleSaveProduct(p.id) : askLogin("save products"));
+  const onFollow = (p) => (user ? toggleSaveVendor(p.vendorId) : askLogin("follow vendors"));
+
+  let body;
+  const msg = (title, sub, action) => (
+    <div className="grid h-full place-items-center p-8 text-center text-white">
+      <div>
+        <p className="text-5xl">🎬</p>
+        <p className="mt-3 text-lg font-extrabold">{title}</p>
+        {sub && <p className="mt-1.5 text-sm text-white/60">{sub}</p>}
+        {action}
+      </div>
+    </div>
+  );
+  if (loading) body = <div className="grid h-full place-items-center"><span className="h-9 w-9 animate-spin rounded-full border-4 border-white/30 border-t-white" /></div>;
+  else if (error && reels.length === 0) body = msg("Couldn't load reels", "", <button onClick={retry} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Try again</button>);
+  else if (reels.length === 0) body = feed === "for-you"
+    ? msg("No reels for you yet", "Follow vendors to see their videos here.", <button onClick={() => setFeed("all")} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Browse all</button>)
+    : msg("No reels available", "Products with videos will appear here.");
+  else body = (
+    <div ref={scroller} className="h-dvh snap-y snap-mandatory overflow-y-scroll overscroll-contain" style={{ scrollbarWidth: "none" }}>
+      {reels.map((p, i) => (
+        <Reel key={p.id} item={p} index={i} active={i === active} near={Math.abs(i - active) <= 1}
+          muted={muted} paused={paused} display={priceOf(p)}
+          saved={isProductSaved(p.id)} followed={isVendorSaved(p.vendorId)}
+          onSave={onSave} onFollow={onFollow} onTap={() => setPaused((v) => !v)} />
+      ))}
+      {loadingMore && <div className="grid h-16 place-items-center"><span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" /></div>}
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-black">
+      {body}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(env(safe-area-inset-top),12px)]">
+        <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} aria-label="Close reels" className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={CLOSE} size={22} /></button>
+        <div className="pointer-events-auto flex gap-5 text-white">
+          {[["for-you", "For You"], ["all", "All"]].map(([k, label]) => (
+            <button key={k} onClick={() => setFeed(k)} className={`border-b-2 px-1 pb-1 text-base font-extrabold ${feed === k ? "border-white" : "border-transparent opacity-60"}`}>{label}</button>
+          ))}
+        </div>
+        <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Turn sound off"} className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={muted ? MUTED : SPEAKER} size={22} /></button>
+      </div>
+    </div>
+  );
+}
