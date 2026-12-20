@@ -38,7 +38,7 @@ export default function DetectedCountry({ onResult, vendor = false }) {
       <span className="font-bold">
         {s.vendorBlocked
           ? "Vendor accounts are only available in Ghana, Nigeria, Kenya and South Africa."
-          : s.status === "unsupported" ? "Liduka isn't available in your country yet." : "We couldn't detect your country."}
+          : s.status === "unsupported" ? "liduka isn't available in your country yet." : "We couldn't detect your country."}
       </span>
       {s.status === "error" && <button type="button" onClick={run} className="font-bold underline">Retry</button>}
     </div>

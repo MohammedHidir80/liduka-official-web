@@ -1,5 +1,5 @@
 "use client";
-// components/PromoBanner.js — animated Liduka banner that rotates between a BUYER slide and a VENDOR (onboarding) slide.
+// components/PromoBanner.js — animated liduka banner that rotates between a BUYER slide and a VENDOR (onboarding) slide.
 // Pure CSS/SVG: no images to load. Auto-advances (pauses on hover/touch), swipe + dots to change, respects reduced motion.
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
@@ -15,7 +15,7 @@ const SLIDES = {
     key: "buyer",
     tag: "FOR SHOPPERS",
     title: ["Shop. Discover.", "Support African businesses."],
-    sub: "Liduka is a Pan-African marketplace making online commerce easier for businesses and customers across Africa.",
+    sub: "liduka is a Pan-African marketplace making online commerce easier for businesses and customers across Africa.",
     points: ["A vast marketplace", "Shop with ease and confidence", "Grow together across borders"],
     tiles: [
       { Icon: BagIcon, label: "Find exactly what you need" },
@@ -134,7 +134,7 @@ export default function PromoBanner({ compact = false, startAt = 0, className = 
       ref={ref}
       className={`lpb ${compact ? "lpb-compact" : ""} ${hold || !seen ? "is-hold" : ""} ${seen ? "" : "is-off"} ${className}`}
       aria-roledescription="carousel"
-      aria-label="About Liduka"
+      aria-label="About liduka"
       onMouseEnter={() => setHold(true)}
       onMouseLeave={() => setHold(false)}
       onFocus={() => setHold(true)}

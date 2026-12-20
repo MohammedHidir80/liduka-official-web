@@ -58,12 +58,12 @@ export default function EnablePush() {
         ) : state === "iphone" ? (
           <>
             <p className="text-sm font-bold text-ink-900">Get alerts on your iPhone</p>
-            <p className="mt-0.5 text-xs text-ink-600">Tap Share, then &quot;Add to Home Screen&quot;, and open Liduka from there to turn notifications on.</p>
+            <p className="mt-0.5 text-xs text-ink-600">Tap Share, then &quot;Add to Home Screen&quot;, and open liduka from there to turn notifications on.</p>
           </>
         ) : (
           <>
             <p className="text-sm font-bold text-ink-900">Never miss an order or update</p>
-            <p className="mt-0.5 text-xs text-ink-600">Turn on browser notifications to get alerts even when Liduka is closed.</p>
+            <p className="mt-0.5 text-xs text-ink-600">Turn on browser notifications to get alerts even when liduka is closed.</p>
             {msg && <p className="mt-1 text-xs font-semibold text-rose-600">{msg}</p>}
             <div className="mt-3 flex gap-2">
               <button onClick={turnOn} disabled={state === "working"} className="btn-primary px-4 py-2 text-xs">

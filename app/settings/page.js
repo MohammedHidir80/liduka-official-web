@@ -53,10 +53,10 @@ function PushSetting({ uid }) {
   const sub = {
     loading: "Checking...",
     unsupported: "This browser doesn't support notifications.",
-    iphone: "On iPhone: tap Share, then Add to Home Screen, and open Liduka from there to turn this on.",
+    iphone: "On iPhone: tap Share, then Add to Home Screen, and open liduka from there to turn this on.",
     blocked: "Blocked. Click the lock icon next to the web address, set Notifications to Allow, then reload.",
-    off: "Get alerts for orders and updates, even when Liduka is closed.",
-    on: "On for this browser. You'll get alerts even when Liduka is closed.",
+    off: "Get alerts for orders and updates, even when liduka is closed.",
+    on: "On for this browser. You'll get alerts even when liduka is closed.",
   }[state];
 
   return (
@@ -158,7 +158,7 @@ export default function SettingsPage() {
         </div>
         <div className="flex items-center justify-between p-4">
           <span className="text-sm text-ink-500">{t.marketplace}</span>
-          <span className="text-sm font-semibold text-ink-900">Liduka</span>
+          <span className="text-sm font-semibold text-ink-900">liduka</span>
         </div>
       </div>
     </div>

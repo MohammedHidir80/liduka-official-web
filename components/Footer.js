@@ -47,7 +47,7 @@ function Social({ name, href, icon }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Liduka on ${name}`}
+      aria-label={`liduka on ${name}`}
       title={name}
       className={
         broken
@@ -105,7 +105,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-5 text-xs text-white/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Liduka. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} liduka. All rights reserved.</p>
           <div className="flex items-center gap-2.5">
             <span className="mr-1 text-white/50">Follow us</span>
             {SOCIALS.map((s) => (

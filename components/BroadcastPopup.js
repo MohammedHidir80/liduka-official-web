@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
+import { BellIcon, XIcon } from "./icons";
 
 const KEY = "liduka_broadcast_seen";
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000; // older notices are not shown
@@ -29,6 +30,7 @@ export default function BroadcastPopup() {
   const { user } = useAuth();
   const uid = user?.uid;
   const [notice, setNotice] = useState(null);
+  const [shown, setShown] = useState(false); // drives the fade-in
 
   useEffect(() => {
     if (!uid) {
@@ -55,6 +57,15 @@ export default function BroadcastPopup() {
     return () => unsub();
   }, [uid, user?.role]);
 
+  // fade in when a notice appears, and let Esc close it
+  useEffect(() => {
+    if (!notice) { setShown(false); return; }
+    const raf = requestAnimationFrame(() => setShown(true));
+    const onKey = (e) => { if (e.key === "Escape") { setSeen(notice.id); setNotice(null); } };
+    window.addEventListener("keydown", onKey);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", onKey); };
+  }, [notice]);
+
   if (!notice) return null;
 
   const close = () => {
@@ -64,26 +75,42 @@ export default function BroadcastPopup() {
 
   return (
     <div
-      className="fixed inset-0 z-[200] grid place-items-center bg-black/50 p-4"
+      className={`fixed inset-0 z-[200] grid place-items-center bg-black/50 p-4 backdrop-blur-sm transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`}
       role="dialog"
       aria-modal="true"
       aria-label={notice.title}
       onClick={close}
     >
-      <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <button
-          onClick={close}
-          aria-label="Close"
-          className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full text-lg text-ink-500 hover:bg-ink-100"
-        >
-          ✕
-        </button>
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-brand-600">Important notice</p>
-        <h2 className="pr-8 text-lg font-extrabold text-ink-900">{notice.title}</h2>
-        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-600">{notice.message}</p>
-        <button onClick={close} className="btn-primary mt-5 w-full">
-          Got it
-        </button>
+      <div
+        className={`relative flex max-h-[85dvh] w-full max-w-sm flex-col overflow-hidden rounded-3xl bg-white shadow-2xl transition duration-200 ${shown ? "translate-y-0 scale-100" : "translate-y-3 scale-95"}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* header band */}
+        <div className="relative bg-gradient-to-br from-brand-600 to-brand-700 px-6 pb-6 pt-7 text-white">
+          <button
+            onClick={close}
+            aria-label="Close"
+            className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+          >
+            <XIcon size={16} />
+          </button>
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/20">
+            <BellIcon size={24} />
+          </span>
+          <p className="mt-4 text-[11px] font-bold uppercase tracking-widest text-white/75">Important notice</p>
+          <h2 className="mt-1 break-words pr-6 text-xl font-extrabold leading-snug">{notice.title}</h2>
+        </div>
+
+        {/* long messages scroll inside the box, they never stretch the page */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <p className="whitespace-pre-line break-words text-[15px] leading-relaxed text-ink-600">{notice.message}</p>
+        </div>
+
+        <div className="border-t border-ink-100 p-4">
+          <button onClick={close} className="btn-primary w-full">
+            Got it
+          </button>
+        </div>
       </div>
     </div>
   );

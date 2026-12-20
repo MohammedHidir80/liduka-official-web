@@ -17,7 +17,7 @@ export function AddressProvider({ children }) {
       return;
     }
     try {
-      const raw = localStorage.getItem(`Liduka.addresses.${user.id}`);
+      const raw = localStorage.getItem(`liduka.addresses.${user.id}`);
       if (raw) setAddresses(JSON.parse(raw));
     } catch {}
     setReady(true);
@@ -25,7 +25,7 @@ export function AddressProvider({ children }) {
 
   useEffect(() => {
     if (!ready || !user) return;
-    localStorage.setItem(`Liduka.addresses.${user.id}`, JSON.stringify(addresses));
+    localStorage.setItem(`liduka.addresses.${user.id}`, JSON.stringify(addresses));
   }, [addresses, user, ready]);
 
   const saveAddress = (type, data) => {

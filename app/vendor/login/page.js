@@ -103,7 +103,7 @@ export default function VendorAuthPage() {
             : "Use at least 8 characters with a lowercase letter, an uppercase letter and a number."
         );
       if (!inviteCode.trim()) return fail("Invite Code Required", "Please enter your invite code.");
-      if (geo !== "ok") return fail("Country", geo === "unsupported" ? "Liduka isn't available in your country yet." : "We need to confirm your country first. Please wait or tap Retry.");
+      if (geo !== "ok") return fail("Country", geo === "unsupported" ? "liduka isn't available in your country yet." : "We need to confirm your country first. Please wait or tap Retry.");
       if (phone.trim() && !isValidPhone(phoneNorm))
         return fail("Invalid Phone", "Please enter a valid phone number, or leave it empty.");
     } else if (!email.trim() || !password.trim()) {
@@ -164,7 +164,7 @@ export default function VendorAuthPage() {
   return (
     <div className="min-h-dvh bg-ink-50">
       <AuthHero
-        tagline="Grow your business with Liduka."
+        tagline="Grow your business with liduka."
         sub="Join vendors selling to customers across Africa. Manage your products, track orders, and get paid securely."
       />
 
@@ -300,7 +300,7 @@ export default function VendorAuthPage() {
                     />
                   </div>
                   <p className="mt-1 text-[11px] text-ink-400">
-                    Invite codes are issued by Liduka. Don't have one?{" "}
+                    Invite codes are issued by liduka. Don't have one?{" "}
                     <a href={`mailto:${SUPPORT_EMAIL}`} className="font-bold text-brand-600 hover:underline">
                       Contact us
                     </a>

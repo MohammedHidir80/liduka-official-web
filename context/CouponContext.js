@@ -17,7 +17,7 @@ export function CouponProvider({ children }) {
       return;
     }
     try {
-      const raw = localStorage.getItem(`Liduka.coupons.${user.vendorId}`);
+      const raw = localStorage.getItem(`liduka.coupons.${user.vendorId}`);
       if (raw) setCoupons(JSON.parse(raw));
     } catch {}
     setReady(true);
@@ -25,7 +25,7 @@ export function CouponProvider({ children }) {
 
   useEffect(() => {
     if (!ready || !user || user.role !== "vendor") return;
-    localStorage.setItem(`Liduka.coupons.${user.vendorId}`, JSON.stringify(coupons));
+    localStorage.setItem(`liduka.coupons.${user.vendorId}`, JSON.stringify(coupons));
   }, [coupons, user, ready]);
 
   const addCoupon = (coupon) => {

@@ -120,7 +120,7 @@ export default function VendorOrderModal({ order, onClose }) {
               </button>
               {platformDelivery && (
                 <p className="w-full text-center text-xs text-ink-500">
-                  Pack the parcel, then tap Ready for pickup. {order.deliveryPartnerName ? `${order.deliveryPartnerName} will collect it.` : "A Liduka rider will collect it."}
+                  Pack the parcel, then tap Ready for pickup. {order.deliveryPartnerName ? `${order.deliveryPartnerName} will collect it.` : "A liduka rider will collect it."}
                 </p>
               )}
               {cancelBtn}

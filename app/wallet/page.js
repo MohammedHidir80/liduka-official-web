@@ -202,7 +202,7 @@ export default function WalletPage() {
           </div>
 
           <p className="rounded-xl bg-ink-50 p-3 text-xs leading-snug text-ink-500">
-            Liduka doesn&apos;t charge a deposit fee. Paystack may charge a payment fee depending on your payment method; you&apos;ll see the exact total before you pay.
+            liduka doesn&apos;t charge a deposit fee. Paystack may charge a payment fee depending on your payment method; you&apos;ll see the exact total before you pay.
           </p>
 
           {notice && (

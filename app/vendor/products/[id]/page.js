@@ -393,7 +393,7 @@ export default function EditProductPage() {
           <Label>Status</Label>
           {MODERATED.includes(product.status) ? (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-              <p className="font-bold">This product is {product.status === "banned" ? "banned" : "suspended"} by Liduka.</p>
+              <p className="font-bold">This product is {product.status === "banned" ? "banned" : "suspended"} by liduka.</p>
               {product.moderationReason && <p className="mt-1">Reason: {product.moderationReason}</p>}
               <p className="mt-1 text-xs">It is hidden from buyers. Contact support if you think this is a mistake.</p>
             </div>

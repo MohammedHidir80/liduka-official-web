@@ -20,9 +20,9 @@ export default function BlogPage() {
   return (
     <div className="container-page max-w-5xl pb-16 pt-6">
       <header className="mb-6">
-        <p className="text-xs font-extrabold uppercase tracking-widest text-brand-600">The Liduka Blog</p>
+        <p className="text-xs font-extrabold uppercase tracking-widest text-brand-600">The liduka Blog</p>
         <h1 className="mt-1 text-3xl font-black text-ink-900 sm:text-4xl">News, guides and stories</h1>
-        <p className="mt-2 max-w-xl text-ink-500">Updates from the Liduka team, tips for smarter shopping, and stories from the businesses that sell here.</p>
+        <p className="mt-2 max-w-xl text-ink-500">Updates from the liduka team, tips for smarter shopping, and stories from the businesses that sell here.</p>
       </header>
 
       {/* category filters */}

@@ -6,7 +6,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 
 // Saved products/vendors: kept in this browser (instant) and in users/{uid}.saved so the mobile app shows the same list.
-const STORAGE_KEY = "Liduka.saved.v1";
+const STORAGE_KEY = "liduka.saved.v1";
 const SaveContext = createContext(null);
 const sigOf = (p, v) => JSON.stringify([[...p].sort(), [...v].sort()]);
 

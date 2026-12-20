@@ -63,7 +63,7 @@ export default function VendorProductsPage() {
     const url = `${window.location.origin}/products/${p.id}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: p.name, text: `Check out ${p.name} on Liduka`, url });
+        await navigator.share({ title: p.name, text: `Check out ${p.name} on liduka`, url });
       } else {
         await navigator.clipboard.writeText(url);
         flash("Product link copied");

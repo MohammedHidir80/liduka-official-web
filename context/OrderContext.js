@@ -14,7 +14,7 @@ export function OrderProvider({ children }) {
   // Load orders from localStorage or fallback to mock data
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("Liduka.orders.v1");
+      const raw = localStorage.getItem("liduka.orders.v1");
       if (raw) {
         setOrders(JSON.parse(raw));
       } else {
@@ -30,7 +30,7 @@ export function OrderProvider({ children }) {
   // Save all orders globally
   useEffect(() => {
     if (!ready) return;
-    localStorage.setItem("Liduka.orders.v1", JSON.stringify(orders));
+    localStorage.setItem("liduka.orders.v1", JSON.stringify(orders));
   }, [orders, ready]);
 
   const addOrder = (order) => {

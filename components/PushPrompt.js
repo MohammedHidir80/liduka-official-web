@@ -58,8 +58,8 @@ export default function PushPrompt() {
         <h3 className="text-lg font-extrabold text-ink-900">Stay in the loop</h3>
         <p className="mt-1.5 text-sm text-ink-600">
           {vendor
-            ? "Get an alert the moment a new order comes in, even when Liduka is closed."
-            : "Get alerts for your orders and deliveries, even when Liduka is closed."}
+            ? "Get an alert the moment a new order comes in, even when liduka is closed."
+            : "Get alerts for your orders and deliveries, even when liduka is closed."}
         </p>
         <div className="mt-5 flex gap-3">
           <button onClick={later} disabled={busy} className="btn-outline flex-1 py-3">Not now</button>

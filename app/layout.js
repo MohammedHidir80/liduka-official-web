@@ -4,7 +4,7 @@ import AppProviders from "@/context/AppProviders";
 import AppShell from "@/components/AppShell";
 
 export const metadata = {
-  title: "Liduka ",
+  title: "liduka ",
   description: "Buy from independent vendors, sell to thousands of buyers.",
   manifest: "/manifest.webmanifest",
   // Logo shown in the browser tab, on the Home Screen and in notifications.
@@ -16,7 +16,7 @@ export const metadata = {
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }], // iPhone Home Screen
   },
   // iPhone: name under the Home Screen icon, and open full screen
-  appleWebApp: { capable: true, title: "Liduka", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "liduka", statusBarStyle: "default" },
 };
 
 export const viewport = {

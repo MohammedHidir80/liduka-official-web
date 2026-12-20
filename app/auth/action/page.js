@@ -65,7 +65,7 @@ function Inner() {
   if (state === "verified") return (
     <Shell>
       <h1 className="text-2xl font-extrabold text-ink-900">Email verified ✓</h1>
-      <p className="mt-2 text-sm text-ink-500">Your email is confirmed. Go back to the Liduka app, or log in here.</p>
+      <p className="mt-2 text-sm text-ink-500">Your email is confirmed. Go back to the liduka app, or log in here.</p>
       <Links />
     </Shell>
   );

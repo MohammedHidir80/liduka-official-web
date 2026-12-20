@@ -30,11 +30,11 @@ async function getVendor(id) {
 export async function generateMetadata({ params }) {
   const { id } = await params; // works whether params is a promise (Next 15) or a plain object (Next 14)
   const v = await getVendor(id);
-  const generic = { metadataBase: new URL(SITE), title: "Liduka", description: "Shop from trusted vendors across Africa on Liduka." };
+  const generic = { metadataBase: new URL(SITE), title: "liduka", description: "Shop from trusted vendors across Africa on Liduka." };
   if (!v || !v.name || v.role !== "vendor" || ["suspended", "banned"].includes(String(v.status).toLowerCase())) return generic;
 
-  const title = `${v.name}${v.verified ? " ✓" : ""} · Shop on Liduka`;
-  const description = `Browse ${v.name}'s products${v.city ? ` from ${v.city}` : ""} on Liduka.`;
+  const title = `${v.name}${v.verified ? " ✓" : ""} · Shop on liduka`;
+  const description = `Browse ${v.name}'s products${v.city ? ` from ${v.city}` : ""} on liduka.`;
   const url = `${SITE}/vendors/${id}`;
   const img = v.cover || v.avatar;
   const images = img ? [{ url: img, alt: v.name }] : undefined;
@@ -43,7 +43,7 @@ export async function generateMetadata({ params }) {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: "website", siteName: "Liduka", url, title, description, images },
+    openGraph: { type: "website", siteName: "liduka", url, title, description, images },
     twitter: { card: images ? "summary_large_image" : "summary", title, description, images: img ? [img] : undefined },
   };
 }

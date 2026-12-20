@@ -149,7 +149,7 @@ export default function AppShell({ children }) {
     return (
       <div className="grid min-h-dvh place-items-center bg-white p-6 text-center">
         <div className="max-w-sm">
-          <h1 className="text-lg font-extrabold text-ink-900">Admin accounts can't use Liduka</h1>
+          <h1 className="text-lg font-extrabold text-ink-900">Admin accounts can't use liduka</h1>
           <p className="mt-2 text-sm text-ink-600">
             This is a staff account. You have been signed out. Please use the admin dashboard, or sign in with a customer or vendor account.
           </p>

@@ -76,7 +76,7 @@ export default function VendorProfilePage() {
 
   const share = async () => {
     if (navigator.share) {
-      try { await navigator.share({ title: info?.fullName, text: "Check out my shop on Liduka!", url: shopLink }); } catch {}
+      try { await navigator.share({ title: info?.fullName, text: "Check out my shop on liduka!", url: shopLink }); } catch {}
     } else copy();
   };
 

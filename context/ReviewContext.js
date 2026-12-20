@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
 
-const STORAGE_KEY = "Liduka.reviews.v1";
+const STORAGE_KEY = "liduka.reviews.v1";
 const ReviewContext = createContext(null);
 
 const SEED_REVIEWS = [

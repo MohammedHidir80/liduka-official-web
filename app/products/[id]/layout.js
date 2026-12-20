@@ -34,11 +34,11 @@ export async function generateMetadata({ params }) {
   const { id } = await params; // works whether params is a promise (Next 15) or a plain object (Next 14)
   const p = await getProduct(id);
   if (!p || !p.name || p.status === "suspended" || p.status === "banned") {
-    return { metadataBase: new URL(SITE), title: "Liduka", description: "Shop from trusted vendors across Africa on Liduka." };
+    return { metadataBase: new URL(SITE), title: "liduka", description: "Shop from trusted vendors across Africa on liduka." };
   }
   const price = `${SYMBOL[p.currency] || `${p.currency} `}${p.price.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   const title = `${p.name} · ${price}`;
-  const description = (p.description ? `${p.description}`.replace(/\s+/g, " ").slice(0, 150) : "Buy it on Liduka.");
+  const description = (p.description ? `${p.description}`.replace(/\s+/g, " ").slice(0, 150) : "Buy it on liduka.");
   const url = `${SITE}/products/${id}`;
   const images = p.image ? [{ url: p.image, alt: p.name }] : undefined;
   return {
@@ -46,7 +46,7 @@ export async function generateMetadata({ params }) {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: "website", siteName: "Liduka", url, title, description, images },
+    openGraph: { type: "website", siteName: "liduka", url, title, description, images },
     twitter: { card: images ? "summary_large_image" : "summary", title, description, images: images ? [p.image] : undefined },
   };
 }
