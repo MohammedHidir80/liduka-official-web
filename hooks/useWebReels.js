@@ -4,10 +4,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, startAfter, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { buildLocationFeed, newSeed } from "@/hooks/useLocationFeed";
 
 const PAGE = 10;
 const TTL = 5 * 60 * 1000;
 let cache = null; // { at, items, cursor, done }
+const SEED = newSeed(); // one mix per visit, so the order stays steady while you watch
 
 const stockOf = (d) =>
   Array.isArray(d.variants) && d.variants.length
@@ -17,7 +19,12 @@ const stockOf = (d) =>
 const toReel = (snap) => {
   const d = snap.data();
   return {
+    ...d, // keep every field, so the cart gets the same product data as from the product page
     id: snap.id,
+    status: d.status || "active",
+    title: d.name || d.title || "",
+    variants: Array.isArray(d.variants) ? d.variants : [],
+    totalStock: stockOf(d),
     name: d.name || d.title || "",
     video: d.video || "",
     images: Array.isArray(d.images) ? d.images : [],
@@ -30,7 +37,7 @@ const toReel = (snap) => {
   };
 };
 
-export default function useWebReels(countryCode) {
+export default function useWebReels({ countryCode, city, region } = {}) {
   const fresh = cache && Date.now() - cache.at < TTL;
   const [items, setItems] = useState(fresh ? cache.items : []);
   const [loading, setLoading] = useState(!fresh);
@@ -64,11 +71,16 @@ export default function useWebReels(countryCode) {
         last = snap.docs[snap.docs.length - 1] || last;
         got = got.concat(snap.docs.map(toReel).filter((p) => p.video && p.stock > 0));
       }
-      if (countryCode) got.sort((a, b) => (b.countryCode === countryCode) - (a.countryCode === countryCode)); // stable: own country first
       cursor.current = last;
       const base = reset ? [] : itemsRef.current;
       const have = new Set(base.map((p) => p.id));
-      const next = [...base, ...got.filter((p) => !have.has(p.id))];
+      // Same ranking as the home page (nearby first, some fresh and random picks), applied to each new batch.
+      // Your own country goes first, then the rest. Batches are only ever appended, so nothing jumps.
+      const fresh = got.filter((p) => !have.has(p.id));
+      const mine = countryCode ? fresh.filter((p) => p.countryCode === countryCode) : fresh;
+      const others = countryCode ? fresh.filter((p) => p.countryCode !== countryCode) : [];
+      const opts = { city, region, seed: SEED };
+      const next = [...base, ...buildLocationFeed(mine, opts), ...buildLocationFeed(others, opts)];
       setItems(next);
       setDone(isDone);
       cache = { at: Date.now(), items: next, cursor: last, done: isDone };
@@ -80,7 +92,7 @@ export default function useWebReels(countryCode) {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [countryCode]);
+  }, [countryCode, city, region]);
 
   useEffect(() => { if (!fresh) fetchPage(true); }, []); // eslint-disable-line
 

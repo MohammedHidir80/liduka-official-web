@@ -30,8 +30,8 @@ export default function BottomNav() {
 
   const buyerTabs = [
     { href: "/", label: t.home, Icon: HomeIcon, exact: true },
-    { href: "/reels", label: t.reels || "Reels", Icon: ReelsIcon },
     { href: "/orders", label: t.orders, Icon: BagIcon },
+    { href: "/reels", label: t.reels || "Reels", Icon: ReelsIcon },
     { href: "/saved", label: t.saved, Icon: HeartIcon },
     { href: "/profile", label: t.profile, Icon: UserIcon },
   ];

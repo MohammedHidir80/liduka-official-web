@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useSave } from "@/context/SaveContext";
+import { useCart } from "@/context/CartContext";
+import VariantModal from "@/components/VariantModal";
+import { CartIcon } from "@/components/icons";
 import { askLogin } from "@/components/LoginPrompt";
 import { formatPrice, getExchangeRate } from "@/utils/currency";
 import useWebReels from "@/hooks/useWebReels";
@@ -17,7 +20,7 @@ const SPEAKER = "M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 
 const MUTED = "M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6";
 const CLOSE = "M18 6 6 18M6 6l12 12";
 
-function Reel({ item, index, active, near, muted, display, saved, followed, onSave, onFollow, onTap, paused }) {
+function Reel({ item, index, active, near, muted, display, saved, followed, inCart, onSave, onCart, onFollow, onTap, paused }) {
   const ref = useRef(null);
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -78,6 +81,9 @@ function Reel({ item, index, active, near, muted, display, saved, followed, onSa
             <button onClick={() => onSave(item)} aria-label={saved ? "Remove from saved" : "Save"} className={`grid h-12 w-12 place-items-center rounded-full bg-black/40 backdrop-blur active:scale-90 ${saved ? "text-rose-500" : ""}`}>
               <Icon d={HEART} fill={saved ? "currentColor" : "none"} />
             </button>
+            <button onClick={() => onCart(item)} aria-label="Add to cart" className={`grid h-12 w-12 place-items-center rounded-full backdrop-blur active:scale-90 ${inCart ? "bg-brand-600" : "bg-black/40"}`}>
+              <CartIcon size={24} />
+            </button>
             {item.vendorId && (
               <button onClick={() => onFollow(item)} className={`rounded-full px-3 py-2 text-xs font-extrabold backdrop-blur ${followed ? "bg-white/25 text-white" : "bg-white text-ink-900"}`}>
                 {followed ? "Following" : "Follow"}
@@ -94,14 +100,17 @@ export default function ReelsPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { isProductSaved, toggleSaveProduct, isVendorSaved, toggleSaveVendor } = useSave();
+  const { items: cartItems, addToCart } = useCart();
   const cur = user?.currency || "GHS";
-  const { items, loading, loadingMore, error, loadMore, retry } = useWebReels(user?.countryCode);
+  const { items, loading, loadingMore, error, loadMore, retry } = useWebReels({ countryCode: user?.countryCode, city: user?.city, region: user?.region });
 
   const [feed, setFeed] = useState("all"); // "all" | "for-you" (vendors you follow)
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [active, setActive] = useState(0);
   const [rates, setRates] = useState({});
+  const [variantFor, setVariantFor] = useState(null);
+  const [toast, setToast] = useState("");
   const scroller = useRef(null);
 
   const reels = useMemo(() => (feed === "for-you" ? items.filter((p) => isVendorSaved(p.vendorId)) : items), [items, feed, isVendorSaved]);
@@ -141,6 +150,19 @@ export default function ReelsPage() {
     return () => { document.body.style.overflow = prev; };
   }, []);
 
+  const amountOf = (p) => (p.currency === cur ? p.price : rates[`${p.currency}_${cur}`] ? p.price * rates[`${p.currency}_${cur}`] : p.price);
+  const say = (m) => { setToast(m); setTimeout(() => setToast(""), 2200); };
+  const addNow = (product, qty, variant) => {
+    const r = addToCart(product, qty, variant);
+    if (r.ok) say("Added to cart");
+    else if (r.reason === "login") askLogin("add items to your cart");
+    else say(r.message || "Could not add to cart");
+  };
+  const onCart = (p) => {
+    if (!user) return askLogin("add items to your cart");
+    if (p.variants.length > 0) setVariantFor({ ...p, displayAmount: amountOf(p), displayCurrency: p.currency === cur || rates[`${p.currency}_${cur}`] ? cur : p.currency });
+    else addNow(p, 1, null);
+  };
   const onSave = (p) => (user ? toggleSaveProduct(p.id) : askLogin("save products"));
   const onFollow = (p) => (user ? toggleSaveVendor(p.vendorId) : askLogin("follow vendors"));
 
@@ -165,16 +187,18 @@ export default function ReelsPage() {
       {reels.map((p, i) => (
         <Reel key={p.id} item={p} index={i} active={i === active} near={Math.abs(i - active) <= 1}
           muted={muted} paused={paused} display={priceOf(p)}
-          saved={isProductSaved(p.id)} followed={isVendorSaved(p.vendorId)}
-          onSave={onSave} onFollow={onFollow} onTap={() => setPaused((v) => !v)} />
+          saved={isProductSaved(p.id)} followed={isVendorSaved(p.vendorId)} inCart={(cartItems || []).some((c) => c.id === p.id)}
+          onSave={onSave} onCart={onCart} onFollow={onFollow} onTap={() => setPaused((v) => !v)} />
       ))}
       {loadingMore && <div className="grid h-16 place-items-center"><span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" /></div>}
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black">
+    <div className="fixed inset-0 z-[45] bg-black">
       {body}
+      {toast && <div className="pointer-events-none absolute inset-x-0 top-20 z-20 mx-auto w-fit max-w-[80%] rounded-full bg-white px-4 py-2 text-center text-sm font-bold text-ink-900 shadow-lg">{toast}</div>}
+      <VariantModal isOpen={!!variantFor} product={variantFor} onClose={() => setVariantFor(null)} onConfirm={addNow} />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(env(safe-area-inset-top),12px)]">
         <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} aria-label="Close reels" className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={CLOSE} size={22} /></button>
         <div className="pointer-events-auto flex gap-5 text-white">
