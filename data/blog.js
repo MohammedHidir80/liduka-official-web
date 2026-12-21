@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 // data/blog.js — DEMO blog content. Later the admin panel will write real posts and this file is replaced by a Firestore read.
 export const BLOG_CATEGORIES = [
   { key: "company-news", label: "Company News", desc: "Official Liduka announcements and updates", icon: "📣", from: "#1877F2", to: "#0a4fc4" },

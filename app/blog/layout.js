@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 // app/blog/layout.js — page title and link preview for the blog home. (Each article has its own, in app/blog/[slug]/layout.js.)
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://liduka.com").replace(/\/$/, "");
 const TITLE = "The Liduka Blog: news, guides and stories";

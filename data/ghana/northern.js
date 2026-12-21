@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 export const NORTHERN_DISTRICTS = [
   { label: "Tamale Metro", value: "tamale_metro", deliveryFee: 15, available: true },
   { label: "Sagnarigu", value: "sagnarigu", deliveryFee: 5, available: true },

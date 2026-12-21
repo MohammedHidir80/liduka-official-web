@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 // components/VerifiedBadge.js — the blue "verified vendor" tick (set from the admin Vendors page: users/{id}.verified)
 export default function VerifiedBadge({ size = 16, className = "" }) {
   return (

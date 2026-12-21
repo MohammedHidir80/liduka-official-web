@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 "use client";
 // hooks/useCheckoutQuote.js — asks the server (it knows each product's real currency) whether the cart has
 // products from another country. If so it returns a price locked for 15 minutes (with the conversion margin).

@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 "use client";
 // app/reels/page.js — vertical video feed. One video plays at a time, muted until the viewer taps the speaker.
 import { useEffect, useMemo, useRef, useState } from "react";

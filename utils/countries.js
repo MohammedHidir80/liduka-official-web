@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 // utils/countries.js — the countries Liduka runs in. Shared by the app and the website (same file).
 // A person's country is chosen at signup and locked: it sets their currency and which vendors they see.
 // To open another country: add it here with enabled: true (and prepare its delivery zones, payout providers and Paystack).

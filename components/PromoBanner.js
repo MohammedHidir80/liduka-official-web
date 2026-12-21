@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 "use client";
 // components/PromoBanner.js — animated liduka banner that rotates between a BUYER slide and a VENDOR (onboarding) slide.
 // Pure CSS/SVG: no images to load. Auto-advances (pauses on hover/touch), swipe + dots to change, respects reduced motion.

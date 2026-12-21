@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 "use client";
 // hooks/usePendingOrders.js — how many orders are waiting for the vendor to accept (badge on the Orders link/tab).
 // Cost: ONE count query (billed ~1 read per 1000 orders). Runs on load, when the tab regains focus, every 2 minutes

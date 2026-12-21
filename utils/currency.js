@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 // utils/currency.js  (web) — same exports as before (getExchangeRate, formatPrice), new source:
 // the shared Firestore document settings/exchangeRates, kept fresh by the refreshExchangeRates Cloud Function.
 // 1 read, cached in memory and in the browser for 6 hours. No external API calls from the browser.

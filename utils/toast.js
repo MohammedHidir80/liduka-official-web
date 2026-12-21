@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 // utils/toast.js — small message that fades out by itself (no click needed). Use instead of alert().
 //   import { showToast } from "@/utils/toast";
 //   showToast("Added Shea butter to cart");           // default: success

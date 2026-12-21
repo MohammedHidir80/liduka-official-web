@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 // app/vendors/[id]/layout.js
 // Link preview (Open Graph) for a vendor's store link: pasting liduka.com/vendors/<id> in WhatsApp, iMessage, Facebook, X...
 // shows the store's cover or profile photo and name. It does not change how the page looks.

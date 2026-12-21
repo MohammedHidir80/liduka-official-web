@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 "use client";
 // hooks/useWebReels.js — products that have a video, 10 products per read, newest first (same rule as the mobile app).
 // Your own country comes first. Each new batch is APPENDED, so what you are watching never jumps.

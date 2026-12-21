@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 // utils/greetings.js — the welcome word for each country we serve. The country comes from the account
 // (user.countryCode, set by the server from the IP at signup). Any other country gets the fallback.
 const WELCOME = {

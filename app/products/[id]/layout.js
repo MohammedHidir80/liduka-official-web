@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 // app/products/[id]/layout.js
 // Server-side link preview (Open Graph): when someone pastes a product link in WhatsApp, iMessage, Facebook, X, etc.
 // the app that reads the link sees the product photo, name and price. It does not change how the page looks.

@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 "use client";
 // components/DetectedCountry.js (WEB) — shows the country found from the IP at signup. Read only, nobody picks it.
 // onResult('checking' | 'ok' | 'unsupported' | 'error') lets the form block submit until it is 'ok'.

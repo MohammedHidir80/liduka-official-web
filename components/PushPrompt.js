@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 "use client";
 // components/PushPrompt.js — a friendly "turn on notifications?" box, shown ONCE after login or sign-up.
 // Browsers punish sites that open their permission popup out of the blue, so we ask politely first;

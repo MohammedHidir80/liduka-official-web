@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 "use client";
 // hooks/useBlog.js — published posts from Firestore (collection "blog"). Posts dated in the future stay hidden until then.
 // Only real, published posts are shown. (Set SHOW_DEMO to true to preview the demo articles again.)

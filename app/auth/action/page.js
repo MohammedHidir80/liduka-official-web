@@ -1,3 +1,7 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
+
 "use client";
 // app/auth/action/page.js — the page Firebase's emails link to (verify email + reset password), on your own domain.
 // Firebase adds ?mode=...&oobCode=... to the link. Works for buyers and vendors, on web and for people who tapped the link from the mobile app.

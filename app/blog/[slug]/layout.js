@@ -1,3 +1,6 @@
+// أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
+// بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
+
 // app/blog/[slug]/layout.js
 // Link preview (Open Graph) for blog articles: when someone shares an article link on WhatsApp, Facebook, X, iMessage,
 // LinkedIn, Telegram or Slack, the preview shows the article's cover photo (or a branded picture with its title),
