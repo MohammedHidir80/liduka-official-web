@@ -1,10 +1,10 @@
 // data/blog.js — DEMO blog content. Later the admin panel will write real posts and this file is replaced by a Firestore read.
 export const BLOG_CATEGORIES = [
-  { key: "company-news", label: "Company News", desc: "Official liduka announcements and updates", icon: "📣", from: "#0f766e", to: "#115e59" },
-  { key: "shopping-guides", label: "Shopping Guides", desc: "Tips for safe and convenient online shopping", icon: "🛍️", from: "#2563eb", to: "#1e40af" },
-  { key: "vendor-stories", label: "Vendor Stories", desc: "Stories about businesses selling on liduka", icon: "🏪", from: "#c2410c", to: "#9a3412" },
-  { key: "business-smes", label: "Business & SMEs", desc: "Articles about entrepreneurship and small businesses", icon: "📈", from: "#7c3aed", to: "#5b21b6" },
-  { key: "updates", label: "Updates", desc: "New features, improvements and platform announcements", icon: "✨", from: "#db2777", to: "#9d174d" },
+  { key: "company-news", label: "Company News", desc: "Official Liduka announcements and updates", icon: "📣", from: "#1877F2", to: "#0a4fc4" },
+  { key: "shopping-guides", label: "Shopping Guides", desc: "Tips for safe and convenient online shopping", icon: "🛍️", from: "#0ea5e9", to: "#0369a1" },
+  { key: "vendor-stories", label: "Vendor Stories", desc: "Stories about businesses selling on Liduka", icon: "🏪", from: "#1f2937", to: "#0b1220" },
+  { key: "business-smes", label: "Business & SMEs", desc: "Articles about entrepreneurship and small businesses", icon: "📈", from: "#4f46e5", to: "#3730a3" },
+  { key: "updates", label: "Updates", desc: "New features, improvements and platform announcements", icon: "✨", from: "#2563eb", to: "#1e3a8a" },
 ];
 
 export const catOf = (key) => BLOG_CATEGORIES.find((c) => c.key === key) || BLOG_CATEGORIES[0];
