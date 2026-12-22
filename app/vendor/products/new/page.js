@@ -3,7 +3,7 @@
 
 "use client";
 // app/vendor/products/new/page.js — step-by-step add product (same steps and look as the mobile app).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addDoc, updateDoc, getDoc, getDocs, collection, doc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
@@ -32,6 +32,25 @@ const videoDuration = (file) =>
     v.onerror = () => reject(new Error("Could not read this video."));
     v.src = URL.createObjectURL(file);
   });
+
+// Draft saving: text fields go to localStorage, the cropped photos to IndexedDB (files don't fit in localStorage).
+const idbOpen = () => new Promise((res, rej) => {
+  const r = indexedDB.open("liduka-drafts", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const idbDo = async (mode, fn) => {
+  const db0 = await idbOpen();
+  return new Promise((res, rej) => {
+    const q = fn(db0.transaction("kv", mode).objectStore("kv"));
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+};
+const idbGet = (k) => idbDo("readonly", (st) => st.get(k));
+const idbSet = (k, v) => idbDo("readwrite", (st) => st.put(v, k));
+const idbDel = (k) => idbDo("readwrite", (st) => st.delete(k));
 
 // preview of a chosen file (created once, cleaned up)
 function Thumb({ file, className = "" }) {
@@ -85,6 +104,62 @@ export default function AddProductPage() {
   const [progress, setProgress] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [draftNote, setDraftNote] = useState("");
+  const uid = me?.uid || me?.id || (me ? auth.currentUser?.uid : null) || null;
+  const draftKey = uid ? `liduka:addProduct:${uid}` : null;
+  const restored = useRef(false); // true once we have looked for a saved draft
+  const finished = useRef(false); // true after publishing, so nothing is saved again
+
+  // bring back a saved draft (once, when we know who the vendor is)
+  useEffect(() => {
+    if (!draftKey || restored.current) return;
+    restored.current = true;
+    (async () => {
+      try {
+        const raw = localStorage.getItem(draftKey);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        setName(d.name || ""); setPrice(d.price || ""); setDescription(d.description || "");
+        setCategory(d.category || ""); setSubcategories(d.subcategories || []);
+        if (Array.isArray(d.variants) && d.variants.length) setVariants(d.variants);
+        setWsOn(!!d.wsOn); setWsMin(d.wsMin || ""); setWsPrice(d.wsPrice || ""); setDeliveryClass(d.deliveryClass || "");
+        const imgs = await idbGet(draftKey).catch(() => null);
+        if (Array.isArray(imgs) && imgs.length) setImages(imgs.slice(0, 3));
+        if (d.step > 1) setStep(Math.min(d.step, 4));
+        setDraftNote(d.hadVideo ? "We brought back your draft. Your video wasn't saved, so add it again if you want one." : "We brought back your draft.");
+      } catch { /* a broken draft is ignored */ }
+    })();
+  }, [draftKey]);
+
+  // save the draft a moment after every change
+  useEffect(() => {
+    if (!draftKey || !restored.current || finished.current) return;
+    const t = setTimeout(() => {
+      try {
+        const empty = !name && !price && !description && !category && images.length === 0 && !video &&
+          variants.every((v) => !v.size && !v.color && !v.stock);
+        if (empty) { localStorage.removeItem(draftKey); idbDel(draftKey).catch(() => {}); return; }
+        localStorage.setItem(draftKey, JSON.stringify({
+          step, name, price, description, category, subcategories, variants, wsOn, wsMin, wsPrice, deliveryClass, hadVideo: !!video,
+        }));
+        idbSet(draftKey, images).catch(() => {});
+      } catch { /* storage full or blocked: skip */ }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [draftKey, step, name, price, description, category, subcategories, variants, wsOn, wsMin, wsPrice, deliveryClass, images, video]);
+
+  const clearDraft = () => {
+    if (!draftKey) return;
+    try { localStorage.removeItem(draftKey); } catch {}
+    idbDel(draftKey).catch(() => {});
+  };
+  const startOver = () => {
+    if (!window.confirm("Throw away this draft and start again?")) return;
+    clearDraft();
+    setName(""); setPrice(""); setDescription(""); setCategory(""); setSubcategories([]);
+    setImages([]); setVideo(null); setVariants([emptyVariant()]); setWsOn(false); setWsMin(""); setWsPrice("");
+    setDeliveryClass(""); setStep(1); setDraftNote(""); setError("");
+  };
 
   useEffect(() => {
     getDocs(collection(db, "categories")).then((snap) =>
@@ -214,6 +289,8 @@ export default function AddProductPage() {
         status: "active",
         stockUpdatedAt: serverTimestamp(),
       });
+      finished.current = true;
+      clearDraft();
       router.push("/vendor/products");
     } catch (err) {
       console.error(err);
@@ -236,6 +313,13 @@ export default function AddProductPage() {
           {saving ? `${Math.round(progress * 100)}%` : step === last ? "Publish" : "Next"}
         </button>
       </div>
+
+      {draftNote && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-brand-600/30 bg-brand-50 p-3 text-xs text-ink-900">
+          <span>{draftNote}</span>
+          <button type="button" onClick={startOver} className="shrink-0 font-extrabold text-brand-600">Start over</button>
+        </div>
+      )}
 
       {/* progress */}
       <div className="mb-1.5 mt-4 flex justify-between text-xs font-bold">
