@@ -334,7 +334,7 @@ export default function AddProductPage() {
               </div>
               <div className="mb-2 grid grid-cols-2 gap-2">
                 <input className="input" placeholder="Size (M, L…)" value={v.size || ""} onChange={(e) => setV(i, "size", e.target.value)} />
-                <input className="input" placeholder="Colour" value={v.color || ""} onChange={(e) => setV(i, "color", e.target.value)} />
+                <input className="input" placeholder="Colour/Flavor/scent" value={v.color || ""} onChange={(e) => setV(i, "color", e.target.value)} />
               </div>
               <input className="input" inputMode="numeric" placeholder="Stock quantity *" value={v.stock ?? ""} onChange={(e) => setV(i, "stock", e.target.value.replace(/[^0-9]/g, ""))} />
             </div>
