@@ -300,7 +300,7 @@ export default function AddProductPage() {
             )}
           </div>
 
-          <Label>Video (optional, 10–60s)</Label>
+          <Label>Video (optional, video helps your product stand out and gain more visibility 10–60s)</Label>
           {video ? (
             <div className="flex items-center rounded-xl border border-brand-600 bg-white p-3.5">
               <span className="text-2xl text-brand-600">▶</span>
@@ -323,7 +323,7 @@ export default function AddProductPage() {
       {/* STEP 3 */}
       {step === 3 && (
         <div>
-          <p className="mb-3 text-sm text-ink-500">Add each size / colour you sell with its stock. Leave size and colour empty if the product has none.</p>
+          <p className="mb-3 text-sm text-ink-500">Add each size and colour/flavor/ scent you sell with its stock. Leave size and colour empty if the product has none.</p>
           {variants.map((v, i) => (
             <div key={i} className="mb-2.5 rounded-xl border border-ink-100 bg-white p-3">
               <div className="mb-2.5 flex items-center justify-between">
