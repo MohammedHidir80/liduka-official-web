@@ -1,7 +1,9 @@
 // أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
 // بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
 
-// app/sitemap.js — the sitemap Google reads at /sitemap.xml. Built from your real data: pages, blog posts and active products.
+// app/sitemap.js — the sitemap Google and Bing read at /sitemap.xml.
+// It is built from your real data every hour, so new blog posts, products and vendors appear on their own
+// (and deleted ones disappear). Nothing to edit by hand. The fixed pages are always listed, even if the database can't be read.
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -17,8 +19,10 @@ const when = (v) => {
 
 export default async function sitemap() {
   const now = new Date();
+  // pages that always exist
   const items = [
     { url: `${SITE}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
+    { url: `${SITE}/vendors`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE}/terms`, changeFrequency: "yearly", priority: 0.2 },
   ];
@@ -42,6 +46,16 @@ export default async function sitemap() {
       items.push({ url: `${SITE}/products/${d.id}`, lastModified: when(p.stockUpdatedAt) || when(p.createdAt), changeFrequency: "weekly", priority: 0.8 });
     });
   } catch (e) { console.error("sitemap: products failed", e); }
+
+  // vendor stores (skipped quietly if the database doesn't allow listing vendors to visitors)
+  try {
+    const s = await getDocs(query(collection(db, "users"), where("role", "==", "vendor"), limit(2000)));
+    s.docs.forEach((d) => {
+      const v = d.data();
+      if (["suspended", "banned"].includes(String(v.status || v.accountStatus || "").toLowerCase())) return;
+      items.push({ url: `${SITE}/vendors/${d.id}`, changeFrequency: "weekly", priority: 0.5 });
+    });
+  } catch (e) { console.error("sitemap: vendors skipped", e?.code || e); }
 
   return items;
 }
