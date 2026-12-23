@@ -1,7 +1,6 @@
 // أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
 // بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
 
-
 // app/products/[id]/layout.js
 // Server-side link preview (Open Graph): when someone pastes a product link in WhatsApp, iMessage, Facebook, X, etc.
 // the app that reads the link sees the product photo, name and price. It does not change how the page looks.
@@ -50,7 +49,13 @@ export async function generateMetadata({ params }) {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { type: "website", siteName: "liduka", url, title, description, images },
+    // og:type "og:product" + the price/availability tags below are what Pinterest Rich Pins read (price and stock on the pin).
+    openGraph: { type: "og:product", siteName: "liduka", url, title, description, images },
+    other: {
+      "product:price:amount": p.price.toFixed(2),
+      "product:price:currency": p.currency,
+      "og:availability": p.totalStock > 0 ? "instock" : "out of stock",
+    },
     twitter: { card: images ? "summary_large_image" : "summary", title, description, images: images ? [p.image] : undefined },
   };
 }
