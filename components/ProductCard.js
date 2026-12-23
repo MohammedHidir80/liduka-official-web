@@ -8,10 +8,13 @@ import Link from "next/link";
 import { HeartIcon, StarFilledIcon, CartIcon } from "./icons";
 import { formatPrice } from "@/utils/currency";
 import { useSave } from "@/context/SaveContext";
+import { useAuth } from "@/context/AuthContext";
+import { askLogin } from "./LoginPrompt";
 import VerifiedBadge from "./VerifiedBadge";
 
 export default function ProductCard({ product, vendor, onAddToCart, badges = [] }) {
   const { isProductSaved, toggleSaveProduct } = useSave();
+  const { user } = useAuth(); // guests can look, but are asked to log in to save or add to cart
   const saved = isProductSaved(product.id);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
@@ -55,6 +58,7 @@ export default function ProductCard({ product, vendor, onAddToCart, badges = [] 
         type="button"
         onClick={(e) => {
           e.preventDefault();
+          if (!user) return askLogin("save products");
           toggleSaveProduct(product.id);
         }}
         aria-label={saved ? "Remove from saved" : "Save product"}
@@ -147,7 +151,7 @@ export default function ProductCard({ product, vendor, onAddToCart, badges = [] 
       <div className="p-3 pt-2 mt-auto">
         <button
           type="button"
-          onClick={() => onAddToCart && onAddToCart(product)}
+          onClick={() => (user ? onAddToCart && onAddToCart(product) : askLogin("add items to your cart"))}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-50 py-2 text-sm font-bold text-brand-700 transition hover:bg-brand-100 active:scale-[.98]"
         >
           <CartIcon size={16} />

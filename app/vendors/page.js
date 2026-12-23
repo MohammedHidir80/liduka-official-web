@@ -11,9 +11,11 @@ import { useSettings } from "@/context/SettingsContext";
 import useVendors from "@/hooks/useVendors";
 import { locationTier, normRegion, titleCase } from "@/utils/location";
 import VerifiedBadge from "@/components/VerifiedBadge";
+import { askLogin } from "@/components/LoginPrompt";
 import { ChevronLeftIcon, MapPinIcon, SearchIcon } from "@/components/icons";
 
 function VendorCard({ v }) {
+  const { user } = useAuth(); // guests are asked to log in before they can follow
   const { isVendorSaved, toggleSaveVendor } = useSave();
   const followed = isVendorSaved(v.id);
   const place = [v.city, titleCase(normRegion(v.region))].filter(Boolean).join(", ");
@@ -48,7 +50,7 @@ function VendorCard({ v }) {
 
       <div className="mt-auto border-t border-ink-100 p-3">
         <button
-          onClick={() => toggleSaveVendor(v.id)}
+          onClick={() => (user ? toggleSaveVendor(v.id) : askLogin("follow vendors"))}
           className={`w-full rounded-xl py-2 text-xs font-bold transition ${
             followed ? "bg-ink-100 text-ink-600" : "bg-brand-50 text-brand-700 hover:bg-brand-100"
           }`}

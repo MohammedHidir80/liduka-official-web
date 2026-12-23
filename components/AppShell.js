@@ -39,6 +39,7 @@ const AUTH_ROUTES = [
 const PUBLIC_ROUTES = ["/terms", "/auth/action"];
 
 // Guests can look around here (inside the normal shell). Login is only asked when they interact: cart, buy, save, follow.
+// Home ("/") is open to guests too (handled in AppShell below).
 const GUEST_ROUTES = ["/products", "/vendors", "/blog", "/reels"];
 
 // Logged-in pages both roles may open (adjust to your routes)
@@ -100,7 +101,7 @@ export default function AppShell({ children }) {
   const isAuthRoute = AUTH_ROUTES.includes(pathname);
   const isPublicRoute = PUBLIC_ROUTES.some((p) => isUnder(pathname, p));
   const isSharedRoute = SHARED_ROUTES.some((p) => isUnder(pathname, p));
-  const isGuestRoute = GUEST_ROUTES.some((p) => isUnder(pathname, p));
+  const isGuestRoute = pathname === "/" || GUEST_ROUTES.some((p) => isUnder(pathname, p)); // "/" = Home: guests can look at products
   const isVendorArea = isUnder(pathname, "/vendor");
 
   // Decided during render, so a wrong-role page never mounts

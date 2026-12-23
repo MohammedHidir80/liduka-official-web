@@ -15,6 +15,7 @@ import useQuickAdd from "@/hooks/useQuickAdd";
 import ProductCard from "@/components/ProductCard";
 import VariantModal from "@/components/VariantModal";
 import VerifiedBadge from "@/components/VerifiedBadge";
+import { askLogin } from "@/components/LoginPrompt";
 import { normRegion, titleCase } from "@/utils/location";
 import {
   ChevronLeftIcon, ShareIcon, MapPinIcon, CheckIcon, SearchIcon, CalendarIcon,
@@ -159,7 +160,7 @@ export default function VendorCatalogPage() {
             {vendor.verified && <VerifiedBadge size={20} className="shrink-0" />}
           </div>
           <button
-            onClick={() => toggleSaveVendor(vendor.id)}
+            onClick={() => (user ? toggleSaveVendor(vendor.id) : askLogin("follow vendors"))}
             className={`shrink-0 rounded-full px-5 py-2 text-sm font-bold transition ${
               following
                 ? "bg-brand-600 text-white"

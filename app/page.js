@@ -126,7 +126,7 @@ function usePullToRefresh() {
   }, []);
   return { pull, busy };
 }
-
+ 
 export default function HomePage() {
   const router = useRouter();
   const { user } = useAuth();
