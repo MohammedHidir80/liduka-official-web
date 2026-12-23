@@ -407,7 +407,18 @@ export default function AddProductPage() {
       {/* STEP 3 */}
       {step === 3 && (
         <div>
-          <p className="mb-3 text-sm text-ink-500">Add each size and colour/flavor/ scent you sell with its stock. Leave size and colour empty if the product has none.</p>
+          <div className="mb-4 rounded-xl border border-brand-600/30 bg-brand-50 p-3.5 text-xs text-ink-900">
+            <p className="text-[13px] font-extrabold">How variants work</p>
+            <p className="mt-1 text-ink-500">Add one variant for each version of this product that has the <b className="text-ink-900">same price</b>, with how many you have in stock.</p>
+            <ul className="mt-2 space-y-1.5">
+              <li><b>Different colours:</b> Variant 1 → Colour <i>Black</i>. Variant 2 → Colour <i>White</i>.</li>
+              <li><b>Different sizes:</b> Variant 1 → Size <i>M</i>. Variant 2 → Size <i>L</i>.</li>
+              <li><b>Colours and sizes:</b> fill both boxes, for example Size <i>M</i> + Colour <i>Black</i>, then Size <i>L</i> + Colour <i>Black</i>.</li>
+              <li><b>Different flavours or scents:</b> skip the Size box and type each flavour or scent in the Colour/Flavour/Scent box.</li>
+              <li><b>Only one version?</b> Leave Size and Colour empty and just enter the stock.</li>
+            </ul>
+            <p className="mt-2 font-bold text-amber-900">Different price? Add it as a separate product instead.</p>
+          </div>
           {variants.map((v, i) => (
             <div key={i} className="mb-2.5 rounded-xl border border-ink-100 bg-white p-3">
               <div className="mb-2.5 flex items-center justify-between">
@@ -418,7 +429,7 @@ export default function AddProductPage() {
               </div>
               <div className="mb-2 grid grid-cols-2 gap-2">
                 <input className="input" placeholder="Size (M, L…)" value={v.size || ""} onChange={(e) => setV(i, "size", e.target.value)} />
-                <input className="input" placeholder="Colour/Flavor/scent" value={v.color || ""} onChange={(e) => setV(i, "color", e.target.value)} />
+                <input className="input" placeholder="Colour / Flavour / Scent" value={v.color || ""} onChange={(e) => setV(i, "color", e.target.value)} />
               </div>
               <input className="input" inputMode="numeric" placeholder="Stock quantity *" value={v.stock ?? ""} onChange={(e) => setV(i, "stock", e.target.value.replace(/[^0-9]/g, ""))} />
             </div>

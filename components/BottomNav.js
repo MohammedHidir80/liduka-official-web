@@ -34,7 +34,7 @@ export default function BottomNav() {
   const buyerTabs = [
     { href: "/", label: t.home, Icon: HomeIcon, exact: true },
     { href: "/orders", label: t.orders, Icon: BagIcon },
-    { href: "/reels", label: t.reels || "Reels", Icon: ReelsIcon },
+    { href: "/reels", label: "WS", aria: "Window shopping", Icon: ReelsIcon }, // short name so it fits the bar
     { href: "/saved", label: t.saved, Icon: HeartIcon },
     { href: "/profile", label: t.profile, Icon: UserIcon },
   ];
@@ -84,6 +84,7 @@ export default function BottomNav() {
             <li key={tab.href}>
               <Link
                 href={tab.href}
+                aria-label={tab.aria}
                 onClick={(e) => onTabClick(e, tab, active)}
                 className={`flex flex-col items-center gap-1 pb-1.5 text-[11px] font-semibold transition ${
                   active ? "text-brand-600" : "text-ink-400"
