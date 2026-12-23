@@ -14,12 +14,12 @@ import { formatPrice } from "@/utils/currency";
 import { WalletIcon, PlusIcon, ArrowDownLeftIcon, CreditCardIcon, XIcon } from "@/components/icons";
 
 
-const QUICK = {
-  GHS: [50, 100, 200, 500, 1000],
-  NGN: [1000, 2000, 5000, 10000, 20000],
-  KES: [500, 1000, 2000, 5000, 10000],
-  ZAR: [100, 200, 500, 1000, 2000],
-};
+// Mobile money networks shown on the deposit card (display only, not buttons). Put the files in the web project's public/assets/ folder.
+const MOMO = [
+  { name: "MTN MoMo", src: "/assets/mtn.jpg" },
+  { name: "Telecel Cash", src: "/assets/telecel.png" },
+  { name: "AT Money", src: "/assets/at.png" },
+];
 const MINS = { GHS: 1, NGN: 100, KES: 50, ZAR: 10 }; // same minimums as the server
 const MAX_DEPOSIT = 1000000;
 
@@ -67,7 +67,6 @@ export default function WalletPage() {
   const COUNTRY = String(user?.countryCode || CODE_BY_CURRENCY[CURRENCY] || "").toUpperCase();
   const deposit = useDepositMethod(COUNTRY);
   const MIN_DEPOSIT = MINS[CURRENCY] || 1;
-  const QUICK_AMOUNTS = QUICK[CURRENCY] || QUICK.GHS;
   const money = (n) => formatPrice(n, CURRENCY);
   const { balance, ready } = useWallet();
   const { transactions, loading: txLoading, error: txError } = useTransactions();
@@ -164,23 +163,19 @@ export default function WalletPage() {
           Deposit Funds
         </h2>
 
-        <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto pb-1">
-          {QUICK_AMOUNTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              onClick={() => setAmount(String(q))}
-              disabled={busy}
-              className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                Number(amount) === q
-                  ? "border-brand-600 bg-brand-50 text-brand-700"
-                  : "border-ink-200 bg-white text-ink-700 hover:border-ink-300"
-              }`}
-            >
-              {money(q)}
-            </button>
-          ))}
-        </div>
+        {CURRENCY === "GHS" && (
+          <div className="mb-4">
+            <p className="mb-2 text-xs font-bold text-ink-600">Deposit with Mobile Money</p>
+            <div className="flex items-center gap-2.5">
+              {MOMO.map((m) => (
+                <div key={m.name} className="h-14 flex-1 overflow-hidden rounded-xl border border-ink-100 bg-white p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={m.src} alt={m.name} className="block h-full w-full object-contain" />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleDeposit} className="space-y-4">
           <div>
