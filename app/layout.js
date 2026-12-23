@@ -7,7 +7,7 @@ import AppProviders from "@/context/AppProviders";
 import AppShell from "@/components/AppShell";
 
 export const metadata = {
-  title: "liduka ",
+  title: "liduka",
   description: "Buy from independent vendors, sell to thousands of buyers.",
   manifest: "/manifest.webmanifest",
   // Logo shown in the browser tab, on the Home Screen and in notifications.
@@ -20,6 +20,8 @@ export const metadata = {
   },
   // iPhone: name under the Home Screen icon, and open full screen
   appleWebApp: { capable: true, title: "liduka", statusBarStyle: "default" },
+  // Site ownership checks (Pinterest). Renders <meta name="p:domain_verify" content="...">
+  verification: { other: { "p:domain_verify": "360b14ca22f365bf4bfd1e0b46d02472" } },
 };
 
 export const viewport = {
