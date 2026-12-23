@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useNotifications } from "@/context/NotificationContext";
 import usePendingOrders from "@/hooks/usePendingOrders";
+import { askLogin } from "./LoginPrompt";
 import { HomeIcon, BagIcon, HeartIcon, UserIcon, PlusIcon } from "./icons";
 
 // Reels tab icon (a play button in a rounded frame), same props as the other icons
@@ -29,14 +30,12 @@ export default function BottomNav() {
   // vendors: orders waiting to be accepted (badge on the Orders tab)
   const pending = usePendingOrders(user?.role === "vendor" ? user.uid : null, notifications?.[0]?.id);
 
-  if (!user) return null;
-
   const buyerTabs = [
     { href: "/", label: t.home, Icon: HomeIcon, exact: true },
-    { href: "/orders", label: t.orders, Icon: BagIcon },
+    { href: "/orders", label: t.orders, Icon: BagIcon, login: "see your orders" },
     { href: "/reels", label: "WS", aria: "Window shopping", Icon: ReelsIcon }, // short name so it fits the bar
-    { href: "/saved", label: t.saved, Icon: HeartIcon },
-    { href: "/profile", label: t.profile, Icon: UserIcon },
+    { href: "/saved", label: t.saved, Icon: HeartIcon, login: "see your saved items" },
+    { href: "/profile", label: t.profile, Icon: UserIcon, login: "see your profile" },
   ];
 
   const vendorTabs = [
@@ -46,13 +45,15 @@ export default function BottomNav() {
     { href: "/vendor/profile", label: t.profile, Icon: UserIcon },
   ];
 
-  const tabs = user.role === "vendor" ? vendorTabs : buyerTabs;
+  // guests see the buyer tabs: Home and WS open, the rest ask them to log in
+  const tabs = user?.role === "vendor" ? vendorTabs : buyerTabs;
 
   const isActive = (tab) =>
     tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
 
   // Home tab while already on Home: first tap scrolls to the top, tapping again (at the top) reloads.
   const onTabClick = (e, tab, active) => {
+    if (!user && tab.login) { e.preventDefault(); askLogin(tab.login); return; }
     if (!tab.exact || !active) return;
     e.preventDefault();
     if (window.scrollY > 40) window.scrollTo({ top: 0, behavior: "smooth" });
