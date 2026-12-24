@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useWallet } from "@/context/WalletContext";
 import { useNotifications } from "@/context/NotificationContext";
 import { useSettings } from "@/context/SettingsContext";
+import { useSave } from "@/context/SaveContext";
 import { uploadAvatar } from "@/lib/r2";
 import { resizeToSquareJpeg } from "@/utils/image";
 import { formatPrice } from "@/utils/currency";
@@ -37,6 +38,8 @@ export default function ProfilePage() {
   const { balance, ready: walletReady } = useWallet();
   const { unreadCount } = useNotifications();
   const { t } = useSettings();
+  const { savedVendors } = useSave();
+  const plugCount = savedVendors?.length || 0;
 
   const fileRef = useRef(null);
 
@@ -198,6 +201,13 @@ export default function ProfilePage() {
 
         <h1 className="text-2xl font-extrabold text-ink-900">{user.name}</h1>
         <p className="text-sm text-ink-500">{user.email}</p>
+        <button
+          onClick={() => router.push("/plugs")}
+          className="mt-2 flex items-baseline gap-1 text-sm text-ink-500 transition hover:text-ink-900"
+          aria-label="My plugs"
+        >
+          <span className="text-base font-extrabold text-ink-900">{plugCount}</span> {plugCount === 1 ? "Plug" : "Plugs"}
+        </button>
         <div className="mt-3 flex items-center gap-1.5 rounded-full bg-ink-100 px-3 py-1 text-[11px] font-semibold text-ink-600">
           <CalendarIcon size={12} /> {t.memberSince} {user.joined || "Today"}
         </div>
@@ -208,8 +218,6 @@ export default function ProfilePage() {
           </p>
         )}
       </div>
-
-      
 
       {/* Menu */}
       {menuSections.map((section) => (

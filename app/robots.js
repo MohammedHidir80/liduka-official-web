@@ -1,3 +1,4 @@
+
 // أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ  (A'udhu billahi minash-shaytanir-rajim)
 // بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
 
@@ -11,7 +12,7 @@ export default function robots() {
         userAgent: "*",
         allow: "/",
         // private or account-only pages
-        disallow: ["/vendor/", "/vendor", "/wallet", "/orders", "/checkout", "/cart", "/addresses", "/notifications", "/saved", "/login", "/forgot-password", "/verify-email", "/auth/", "/api/"],
+        disallow: ["/vendor/", "/vendor", "/wallet", "/orders", "/checkout", "/cart", "/addresses", "/notifications", "/saved", "/plugs", "/login", "/forgot-password", "/verify-email", "/auth/", "/api/"],
       },
     ],
     sitemap: `${SITE}/sitemap.xml`,

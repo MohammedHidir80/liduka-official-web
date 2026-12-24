@@ -35,7 +35,7 @@ export default function VendorDashboardPage() {
     { label: "Total Sales", value: Number(summary.totalSales || 0).toLocaleString(undefined, { maximumFractionDigits: 0 }), href: "/vendor/orders", Icon: WalletIcon, color: "text-emerald-600", bg: "bg-emerald-50" },
     { label: "Pending Orders", value: summary.pendingOrders, href: "/vendor/orders", Icon: ClockIcon, color: "text-amber-600", bg: "bg-amber-50" },
     { label: "Avg. Rating", value: summary.overallRating ? summary.overallRating.toFixed(1) : "–", Icon: StarFilledIcon, color: "text-orange-600", bg: "bg-orange-50" },
-    { label: "Followers", value: Number(summary.customers || 0).toLocaleString(), Icon: HeartIcon, color: "text-rose-600", bg: "bg-rose-50" },
+    { label: "Customers", value: Number(summary.customers || 0).toLocaleString(), Icon: HeartIcon, color: "text-rose-600", bg: "bg-rose-50" },
   ];
 
   return (

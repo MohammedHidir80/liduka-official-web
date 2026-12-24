@@ -17,6 +17,7 @@ import { HOME_CATEGORIES } from "@/data/categories";
 import { locationTier, normRegion, titleCase } from "@/utils/location";
 import { welcomeFor } from "@/utils/greetings";
 import ProductCard from "@/components/ProductCard";
+import { askLogin } from "@/components/LoginPrompt";
 import TrackImpression from "@/components/TrackImpression";
 import PromoBanner from "@/components/PromoBanner";
 import VariantModal from "@/components/VariantModal";
@@ -52,6 +53,7 @@ function ProductSkeleton() {
 
 // Strip of vendor cards ("Vendors near you")
 function VendorStrip({ list, seeMore, isVendorSaved, toggleSaveVendor }) {
+  const { user } = useAuth(); // guests are asked to log in before they can plug into a vendor
   if (list.length === 0) return null;
   return (
     <section>
@@ -77,12 +79,12 @@ function VendorStrip({ list, seeMore, isVendorSaved, toggleSaveVendor }) {
                 <p className="truncate text-[11px] text-ink-400">{place || "Location not available"}</p>
               </Link>
               <button
-                onClick={() => toggleSaveVendor(v.id)}
+                onClick={() => (user ? toggleSaveVendor(v.id) : askLogin("plug into vendors"))}
                 className={`mt-3 w-full rounded-lg py-1 text-[11px] font-bold transition ${
                   followed ? "bg-ink-100 text-ink-600" : "bg-brand-50 text-brand-700 hover:bg-brand-100"
                 }`}
               >
-                {followed ? "Following" : "Follow"}
+                {followed ? "Plugged" : "Plug"}
               </button>
             </div>
           );

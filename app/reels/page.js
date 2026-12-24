@@ -89,7 +89,7 @@ function Reel({ item, index, active, near, muted, display, saved, followed, inCa
             </button>
             {item.vendorId && (
               <button onClick={() => onFollow(item)} className={`rounded-full px-3 py-2 text-xs font-extrabold backdrop-blur ${followed ? "bg-white/25 text-white" : "bg-white text-ink-900"}`}>
-                {followed ? "Following" : "Follow"}
+                {followed ? "Plugged" : "Plug"}
               </button>
             )}
           </div>
@@ -167,7 +167,7 @@ export default function ReelsPage() {
     else addNow(p, 1, null);
   };
   const onSave = (p) => (user ? toggleSaveProduct(p.id) : askLogin("save products"));
-  const onFollow = (p) => (user ? toggleSaveVendor(p.vendorId) : askLogin("follow vendors"));
+  const onFollow = (p) => (user ? toggleSaveVendor(p.vendorId) : askLogin("plug into vendors"));
 
   let body;
   const msg = (title, sub, action) => (
@@ -183,7 +183,7 @@ export default function ReelsPage() {
   if (loading) body = <div className="grid h-full place-items-center"><span className="h-9 w-9 animate-spin rounded-full border-4 border-white/30 border-t-white" /></div>;
   else if (error && reels.length === 0) body = msg("Couldn't load reels", "", <button onClick={retry} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Try again</button>);
   else if (reels.length === 0) body = feed === "for-you"
-    ? msg("No reels for you yet", "Follow vendors to see their videos here.", <button onClick={() => setFeed("all")} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Browse all</button>)
+    ? msg("No reels for you yet", "Plug into vendors to see their videos here.", <button onClick={() => setFeed("all")} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Browse all</button>)
     : msg("No reels available", "Products with videos will appear here.");
   else body = (
     <div ref={scroller} className="h-dvh snap-y snap-mandatory overflow-y-scroll overscroll-contain" style={{ scrollbarWidth: "none" }}>
@@ -205,7 +205,7 @@ export default function ReelsPage() {
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(env(safe-area-inset-top),12px)]">
         <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} aria-label="Close reels" className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={CLOSE} size={22} /></button>
         <div className="pointer-events-auto flex gap-5 text-white">
-          {[["for-you", "For You"], ["all", "All"]].map(([k, label]) => (
+          {[["my-plugs", "My Plugs"], ["all", "All"]].map(([k, label]) => (
             <button key={k} onClick={() => setFeed(k)} className={`border-b-2 px-1 pb-1 text-base font-extrabold ${feed === k ? "border-white" : "border-transparent opacity-60"}`}>{label}</button>
           ))}
         </div>

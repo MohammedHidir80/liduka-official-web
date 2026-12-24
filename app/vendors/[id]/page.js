@@ -160,14 +160,14 @@ export default function VendorCatalogPage() {
             {vendor.verified && <VerifiedBadge size={20} className="shrink-0" />}
           </div>
           <button
-            onClick={() => (user ? toggleSaveVendor(vendor.id) : askLogin("follow vendors"))}
+            onClick={() => (user ? toggleSaveVendor(vendor.id) : askLogin("plug into vendors"))}
             className={`shrink-0 rounded-full px-5 py-2 text-sm font-bold transition ${
               following
                 ? "bg-brand-600 text-white"
                 : "border border-brand-600 text-brand-600 hover:bg-brand-50"
             }`}
           >
-            {following ? "Following" : "Follow"}
+            {following ? "Plugged" : "Plug"}
           </button>
         </div>
 

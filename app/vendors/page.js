@@ -50,12 +50,12 @@ function VendorCard({ v }) {
 
       <div className="mt-auto border-t border-ink-100 p-3">
         <button
-          onClick={() => (user ? toggleSaveVendor(v.id) : askLogin("follow vendors"))}
+          onClick={() => (user ? toggleSaveVendor(v.id) : askLogin("plug into vendors"))}
           className={`w-full rounded-xl py-2 text-xs font-bold transition ${
             followed ? "bg-ink-100 text-ink-600" : "bg-brand-50 text-brand-700 hover:bg-brand-100"
           }`}
         >
-          {followed ? "Following" : "Follow"}
+          {followed ? "Plugged" : "Plug"}
         </button>
       </div>
     </div>
