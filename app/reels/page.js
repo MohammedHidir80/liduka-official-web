@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSave } from "@/context/SaveContext";
 import { useCart } from "@/context/CartContext";
 import VariantModal from "@/components/VariantModal";
+import TrackImpression from "@/components/TrackImpression";
 import { CartIcon } from "@/components/icons";
 import { askLogin } from "@/components/LoginPrompt";
 import { formatPrice, getExchangeRate } from "@/utils/currency";
@@ -45,6 +46,7 @@ function Reel({ item, index, active, near, muted, display, saved, followed, inCa
 
   return (
     <section data-index={index} className="relative h-dvh w-full snap-start snap-always overflow-hidden bg-black">
+      <TrackImpression id={item.id}>
       <div className="relative mx-auto h-full w-full max-w-[460px] bg-black">
         {near && !failed ? (
           <video
@@ -96,6 +98,7 @@ function Reel({ item, index, active, near, muted, display, saved, followed, inCa
           </div>
         </div>
       </div>
+      </TrackImpression>
     </section>
   );
 }
