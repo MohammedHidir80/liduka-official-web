@@ -133,7 +133,7 @@ export default function HomePage() {
   const router = useRouter();
   const { user } = useAuth();
   const { t } = useSettings();
-  const { toggleSaveVendor, isVendorSaved } = useSave();
+  const { toggleSaveVendor, isVendorSaved, savedVendors } = useSave();
 
   const { products, loading } = useProducts({ currency: user?.currency || "GHS" });
   const { vendors, vendorById } = useVendors();
@@ -141,6 +141,7 @@ export default function HomePage() {
   const { quickAdd, modalProps } = useQuickAdd();
 
   const [query, setQuery] = useState("");
+  const [tab, setTab] = useState("for-you");
   const { pull, busy: refreshing } = usePullToRefresh();
 
   const seeMore = t.seeMore || "See more";
@@ -154,6 +155,14 @@ export default function HomePage() {
     .join(", ");
 
   const forYou = feed.slice(0, FOR_YOU_COUNT);
+
+  // Products from vendors the buyer has plugged into (newest first)
+  const plugProducts = useMemo(() => {
+    const ids = new Set(savedVendors || []);
+    if (!ids.size) return [];
+    const ts = (p) => p.createdAt?.seconds ?? p.createdAt?._seconds ?? (typeof p.createdAt === "number" ? p.createdAt : 0);
+    return products.filter((p) => ids.has(p.vendorId)).sort((a, b) => ts(b) - ts(a));
+  }, [products, savedVendors]);
 
   const sortedVendors = useMemo(
     () =>
@@ -234,6 +243,52 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Tabs */}
+      <div className="-mt-4 flex border-b border-ink-100">
+        {[["for-you", "For you"], ["plugs", "My Plugs"]].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`flex-1 border-b-2 py-2.5 text-sm font-bold transition ${
+              tab === key ? "border-brand-600 text-ink-900" : "border-transparent text-ink-400"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "plugs" ? (
+        <section>
+          {!user ? (
+            <div className="rounded-2xl bg-white p-6 text-center shadow-card">
+              <p className="text-sm text-ink-500">Log in to see products from vendors you plug into.</p>
+              <button type="button" onClick={() => askLogin("see your plugs")} className="btn-primary mt-3">Log in</button>
+            </div>
+          ) : loading ? (
+            <ProductSkeleton />
+          ) : plugProducts.length === 0 ? (
+            <div className="rounded-2xl bg-white p-6 text-center shadow-card">
+              <p className="text-sm text-ink-500">
+                {(savedVendors || []).length
+                  ? "No products from your plugs yet. Check back soon."
+                  : "Plug into vendors to see their products here."}
+              </p>
+              <Link href="/vendors" className="btn-primary mt-3 inline-block">Discover vendors</Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {plugProducts.map((p) => (
+                <TrackImpression key={p.id} id={p.id}>
+                  <ProductCard product={p} vendor={vendorById[p.vendorId]} onAddToCart={quickAdd} />
+                </TrackImpression>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+      <>
       {/* For you (location feed) */}
       <section>
         <SectionHeader title="For you" />
@@ -295,6 +350,20 @@ export default function HomePage() {
         )}
         </Fragment>
       ))}
+      </>
+      )}
+
+      {/* Floating Discovery button */}
+      <Link
+        href="/vendors"
+        aria-label="Discovery"
+        className="fixed bottom-24 right-4 z-30 flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-3 text-sm font-bold text-white shadow-lg active:scale-95 md:bottom-8 md:right-8"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" />
+        </svg>
+        Discovery
+      </Link>
 
       <VariantModal {...modalProps} />
     </div>
