@@ -2,370 +2,285 @@
 // بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ  (Bismillahir-Rahmanir-Rahim)
 
 "use client";
-
-import { Fragment, useEffect, useMemo, useState } from "react";
+// app/reels/page.js — vertical video feed. One video plays at a time, muted until the viewer taps the speaker.
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useSave } from "@/context/SaveContext";
-import { useSettings } from "@/context/SettingsContext";
-import useProducts from "@/hooks/useProducts";
-import useVendors from "@/hooks/useVendors";
-import useLocationFeed from "@/hooks/useLocationFeed";
-import useQuickAdd from "@/hooks/useQuickAdd";
-import { HOME_CATEGORIES } from "@/data/categories";
-import { locationTier, normRegion, titleCase } from "@/utils/location";
-import { welcomeFor } from "@/utils/greetings";
-import ProductCard from "@/components/ProductCard";
-import { askLogin } from "@/components/LoginPrompt";
-import TrackImpression from "@/components/TrackImpression";
-import PromoBanner from "@/components/PromoBanner";
+import { useCart } from "@/context/CartContext";
 import VariantModal from "@/components/VariantModal";
-import VerifiedBadge from "@/components/VerifiedBadge";
-import { SearchIcon, ChevronRightIcon, MapPinIcon } from "@/components/icons";
+import TrackImpression from "@/components/TrackImpression";
+import { CartIcon } from "@/components/icons";
+import { askLogin } from "@/components/LoginPrompt";
+import { formatPrice, getExchangeRate } from "@/utils/currency";
+import useWebReels from "@/hooks/useWebReels";
 
-const FOR_YOU_COUNT = 8;
-const CATEGORY_COUNT = 4;
-const VENDOR_BLOCK = 6; // vendors per "Vendors near you" strip
+const Icon = ({ d, fill = "none", size = 26 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+const HEART = "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z";
+const SEARCH = "M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z";
+const SPEAKER = "M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14";
+const MUTED = "M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6";
+const CLOSE = "M18 6 6 18M6 6l12 12";
 
-function SectionHeader({ title, href, seeMore }) {
+function Reel({ item, index, active, near, muted, display, saved, followed, inCart, onSave, onCart, onFollow, onTap, paused }) {
+  const ref = useRef(null);
+  const [failed, setFailed] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const cover = item.images[0];
+
+  // play only the reel that is on screen
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    v.muted = muted;
+    if (active && !paused && !failed) {
+      v.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+    } else {
+      v.pause();
+      if (!active) { try { v.currentTime = 0; } catch {} }
+    }
+  }, [active, paused, muted, failed]);
+
   return (
-    <div className="mb-3 flex items-end justify-between">
-      <h2 className="text-base font-extrabold tracking-tight">{title}</h2>
-      {href && (
-        <Link href={href} className="flex items-center gap-0.5 text-xs font-bold text-brand-600">
-          {seeMore} <ChevronRightIcon size={14} />
-        </Link>
-      )}
-    </div>
-  );
-}
+    <section data-index={index} className="relative h-dvh w-full snap-start snap-always overflow-hidden bg-black">
+      <TrackImpression id={item.id}>
+      <div className="relative mx-auto h-full w-full max-w-[460px] bg-black">
+        {near && !failed ? (
+          <video
+            ref={ref}
+            src={item.video}
+            poster={cover}
+            loop
+            playsInline
+            muted
+            preload={active ? "auto" : "metadata"}
+            onError={() => setFailed(true)}
+            onClick={onTap}
+            className="h-full w-full object-contain"
+          />
+        ) : cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={cover} alt={item.name} className="h-full w-full object-contain" />
+        ) : null}
 
-function ProductSkeleton() {
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <div key={i} className="h-56 animate-pulse rounded-2xl bg-ink-100" />
-      ))}
-    </div>
-  );
-}
+        {failed && <span className="absolute left-1/2 top-24 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-white">Video unavailable on this device</span>}
+        {active && blocked && !paused && (
+          <button onClick={onTap} className="absolute inset-0 grid place-items-center text-5xl text-white/90" aria-label="Play">▶</button>
+        )}
+        {active && paused && <div className="pointer-events-none absolute inset-0 grid place-items-center text-6xl text-white/80">❚❚</div>}
 
-// Strip of vendor cards ("Vendors near you")
-function VendorStrip({ list, seeMore, isVendorSaved, toggleSaveVendor }) {
-  const { user } = useAuth(); // guests are asked to log in before they can plug into a vendor
-  if (list.length === 0) return null;
-  return (
-    <section>
-      <SectionHeader title="Vendors near you" href="/vendors" seeMore={seeMore} />
-      <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-        {list.map((v) => {
-          const followed = isVendorSaved(v.id);
-          const place = [v.city, titleCase(normRegion(v.region))].filter(Boolean).join(", ");
-          return (
-            <div key={v.id} className="relative w-40 shrink-0 rounded-2xl bg-white p-3 shadow-card">
-              <Link href={`/vendors/${v.id}`} className="block">
-                {v.avatar ? (
-                  <img src={v.avatar} alt={v.name} className="mb-2 h-10 w-10 rounded-xl object-cover" />
-                ) : (
-                  <span className="mb-2 grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-sm font-extrabold text-brand-600">
-                    {v.name.charAt(0)}
-                  </span>
-                )}
-                <p className="flex items-center gap-1 text-sm font-bold text-ink-800">
-                  <span className="truncate">{v.name}</span>
-                  {v.verified && <VerifiedBadge size={14} className="shrink-0" />}
-                </p>
-                <p className="truncate text-[11px] text-ink-400">{place || "Location not available"}</p>
-              </Link>
-              <button
-                onClick={() => (user ? toggleSaveVendor(v.id) : askLogin("plug into vendors"))}
-                className={`mt-3 w-full rounded-lg py-1 text-[11px] font-bold transition ${
-                  followed ? "bg-ink-100 text-ink-600" : "bg-brand-50 text-brand-700 hover:bg-brand-100"
-                }`}
-              >
+        {/* bottom shade + info */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 pb-6">
+          <div className="min-w-0 flex-1 text-white">
+            {item.vendorName && (
+              <Link href={`/vendors/${item.vendorId}`} className="block truncate text-sm font-extrabold">@{item.vendorName}</Link>
+            )}
+            <p className="mt-1 line-clamp-2 break-words text-[15px] font-bold leading-snug">{item.name}</p>
+            <p className="mt-1 text-lg font-black">{display}</p>
+            <Link href={`/products/${item.id}`} className="mt-3 inline-block rounded-full bg-brand-600 px-5 py-2.5 text-sm font-black text-white">View product</Link>
+          </div>
+          <div className="flex flex-col items-center gap-5 text-white">
+            <button onClick={() => onSave(item)} aria-label={saved ? "Remove from saved" : "Save"} className={`grid h-12 w-12 place-items-center rounded-full bg-black/40 backdrop-blur active:scale-90 ${saved ? "text-rose-500" : ""}`}>
+              <Icon d={HEART} fill={saved ? "currentColor" : "none"} />
+            </button>
+            <button onClick={() => onCart(item)} aria-label="Add to cart" className={`grid h-12 w-12 place-items-center rounded-full backdrop-blur active:scale-90 ${inCart ? "bg-brand-600" : "bg-black/40"}`}>
+              <CartIcon size={24} />
+            </button>
+            {item.vendorId && (
+              <button onClick={() => onFollow(item)} className={`rounded-full px-3 py-2 text-xs font-extrabold backdrop-blur ${followed ? "bg-white/25 text-white" : "bg-white text-ink-900"}`}>
                 {followed ? "Plugged" : "Plug"}
               </button>
-            </div>
-          );
-        })}
+            )}
+          </div>
+        </div>
       </div>
+      </TrackImpression>
     </section>
   );
 }
 
-// Pull down at the top of the page (phones) to reload. The refresh reloads the page, so new products show up.
-const PULL_AT = 64;
-function usePullToRefresh() {
-  const [pull, setPull] = useState(0);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    let startY = null;
-    let dist = 0;
-    const html = document.documentElement;
-    const prev = html.style.overscrollBehaviorY;
-    html.style.overscrollBehaviorY = "contain"; // stop the browser's own pull-to-refresh so there is only one
-    const start = (e) => { startY = window.scrollY <= 0 && window.innerWidth < 768 ? e.touches[0].clientY : null; dist = 0; };
-    const move = (e) => {
-      if (startY == null) return;
-      dist = (e.touches[0].clientY - startY) * 0.5;
-      if (dist > 0 && window.scrollY <= 0) setPull(Math.min(dist, 90)); else setPull(0);
-    };
-    const end = () => {
-      if (startY != null && dist >= PULL_AT) { setBusy(true); setPull(PULL_AT); window.location.reload(); return; }
-      startY = null; dist = 0; setPull(0);
-    };
-    window.addEventListener("touchstart", start, { passive: true });
-    window.addEventListener("touchmove", move, { passive: true });
-    window.addEventListener("touchend", end, { passive: true });
-    return () => {
-      html.style.overscrollBehaviorY = prev;
-      window.removeEventListener("touchstart", start);
-      window.removeEventListener("touchmove", move);
-      window.removeEventListener("touchend", end);
-    };
-  }, []);
-  return { pull, busy };
-}
- 
-export default function HomePage() {
+export default function ReelsPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { t } = useSettings();
-  const { toggleSaveVendor, isVendorSaved, savedVendors } = useSave();
+  const { isProductSaved, toggleSaveProduct, isVendorSaved, toggleSaveVendor } = useSave();
+  const { items: cartItems, addToCart } = useCart();
+  const cur = user?.currency || "GHS";
+  const { items, loading, loadingMore, error, loadMore, retry } = useWebReels({ countryCode: user?.countryCode, city: user?.city, region: user?.region });
 
-  const { products, loading } = useProducts({ currency: user?.currency || "GHS" });
-  const { vendors, vendorById } = useVendors();
-  const { feed } = useLocationFeed(products, { city: user?.city, region: user?.region });
-  const { quickAdd, modalProps } = useQuickAdd();
+  const [feed, setFeed] = useState("all"); // "all" | "my-plugs" (vendors you plug into)
+  const [muted, setMuted] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [active, setActive] = useState(0);
+  const [rates, setRates] = useState({});
+  const [variantFor, setVariantFor] = useState(null);
+  const [toast, setToast] = useState("");
+  const scroller = useRef(null);
+  const [searching, setSearching] = useState(false);
+  const [sq, setSq] = useState("");
 
-  const [query, setQuery] = useState("");
-  const [tab, setTab] = useState("for-you");
-  const { pull, busy: refreshing } = usePullToRefresh();
+  const reels = useMemo(() => (feed === "my-plugs" ? items.filter((p) => isVendorSaved(p.vendorId)) : items), [items, feed, isVendorSaved]);
 
-  const seeMore = t.seeMore || "See more";
-
-  // Welcome in the language of the account's country (Ghana, Nigeria, Kenya, South Africa); "Welcome" elsewhere
-  const hello = welcomeFor(user?.countryCode, t.welcome || "Welcome");
-  const firstName = user?.name?.split(" ")[0] || "";
-
-  const locationLabel = [user?.city, titleCase(normRegion(user?.region))]
-    .filter(Boolean)
-    .join(", ");
-
-  const forYou = feed.slice(0, FOR_YOU_COUNT);
-
-  // Products from vendors the buyer has plugged into (newest first)
-  const plugProducts = useMemo(() => {
-    const ids = new Set(savedVendors || []);
-    if (!ids.size) return [];
-    const ts = (p) => p.createdAt?.seconds ?? p.createdAt?._seconds ?? (typeof p.createdAt === "number" ? p.createdAt : 0);
-    return products.filter((p) => ids.has(p.vendorId)).sort((a, b) => ts(b) - ts(a));
-  }, [products, savedVendors]);
-
-  const sortedVendors = useMemo(
-    () =>
-      [...vendors].sort(
-        (a, b) =>
-          locationTier(a, user?.city, user?.region) - locationTier(b, user?.city, user?.region) ||
-          a.name.localeCompare(b.name)
-      ),
-    [vendors, user?.city, user?.region]
-  );
-
-  // Strip number k shows the next VENDOR_BLOCK vendors. With few vendors it wraps round (repeats);
-  // once there are enough vendors every strip shows different ones.
-  const vendorBlock = (k) => {
-    const n = sortedVendors.length;
-    if (n <= VENDOR_BLOCK) return sortedVendors;
-    return Array.from({ length: VENDOR_BLOCK }, (_, j) => sortedVendors[(k * VENDOR_BLOCK + j) % n]);
+  // prices in the buyer's own currency
+  useEffect(() => {
+    const bases = [...new Set(items.map((p) => p.currency))].filter((b) => b !== cur && !(`${b}_${cur}` in rates));
+    if (!bases.length) return;
+    let off = false;
+    Promise.all(bases.map(async (b) => [`${b}_${cur}`, await getExchangeRate(b, cur)])).then((pairs) => { if (!off) setRates((r) => ({ ...r, ...Object.fromEntries(pairs) })); });
+    return () => { off = true; };
+  }, [items, cur]); // eslint-disable-line
+  const priceOf = (p) => {
+    const rate = p.currency === cur ? 1 : rates[`${p.currency}_${cur}`];
+    return rate ? formatPrice(p.price * rate, cur) : formatPrice(p.price, p.currency);
   };
 
-  const categorySections = useMemo(
-    () =>
-      HOME_CATEGORIES.map((name) => ({
-        name,
-        items: feed
-          .filter((p) => (p.category || "").trim().toLowerCase() === name.toLowerCase())
-          .slice(0, CATEGORY_COUNT),
-      })).filter((s) => s.items.length > 0),
-    [feed]
-  );
+  // search: only products that have a video (every reel item does), by name, category or vendor
+  const sresults = useMemo(() => {
+    const t = sq.trim().toLowerCase();
+    if (!t) return [];
+    return items.filter((p) => [p.name, p.category, p.vendorName].filter(Boolean).some((f) => String(f).toLowerCase().includes(t)));
+  }, [items, sq]);
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    if (query.trim()) router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+  const openResult = (p) => {
+    const idx = items.findIndex((x) => x.id === p.id);
+    setSearching(false);
+    setFeed("all");
+    setTimeout(() => {
+      const el = scroller.current;
+      if (el && idx >= 0) { el.scrollTo({ top: idx * el.clientHeight }); setActive(idx); setPaused(false); }
+    }, 60);
   };
+
+  // which reel is on screen
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { setActive(Number(e.target.dataset.index)); setPaused(false); } }),
+      { root, threshold: 0.7 }
+    );
+    root.querySelectorAll("section[data-index]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [reels.length, feed, loading]);
+
+  useEffect(() => { if (reels.length && active >= reels.length - 3) loadMore(); }, [active, reels.length]); // eslint-disable-line
+  useEffect(() => { setActive(0); scroller.current?.scrollTo({ top: 0 }); }, [feed]);
+
+  // lock the page behind the feed so only the reels scroll
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  const amountOf = (p) => (p.currency === cur ? p.price : rates[`${p.currency}_${cur}`] ? p.price * rates[`${p.currency}_${cur}`] : p.price);
+  const say = (m) => { setToast(m); setTimeout(() => setToast(""), 2200); };
+  const addNow = (product, qty, variant) => {
+    const r = addToCart(product, qty, variant);
+    if (r.ok) say("Added to cart");
+    else if (r.reason === "login") askLogin("add items to your cart");
+    else say(r.message || "Could not add to cart");
+  };
+  const onCart = (p) => {
+    if (!user) return askLogin("add items to your cart");
+    if (p.variants.length > 0) setVariantFor({ ...p, displayAmount: amountOf(p), displayCurrency: p.currency === cur || rates[`${p.currency}_${cur}`] ? cur : p.currency });
+    else addNow(p, 1, null);
+  };
+  const onSave = (p) => (user ? toggleSaveProduct(p.id) : askLogin("save products"));
+  const onFollow = (p) => (user ? toggleSaveVendor(p.vendorId) : askLogin("plug into vendors"));
+
+  let body;
+  const msg = (title, sub, action) => (
+    <div className="grid h-full place-items-center p-8 text-center text-white">
+      <div>
+        <p className="text-5xl">🎬</p>
+        <p className="mt-3 text-lg font-extrabold">{title}</p>
+        {sub && <p className="mt-1.5 text-sm text-white/60">{sub}</p>}
+        {action}
+      </div>
+    </div>
+  );
+  if (loading) body = <div className="grid h-full place-items-center"><span className="h-9 w-9 animate-spin rounded-full border-4 border-white/30 border-t-white" /></div>;
+  else if (error && reels.length === 0) body = msg("Couldn't load reels", "", <button onClick={retry} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Try again</button>);
+  else if (reels.length === 0) body = feed === "my-plugs"
+    ? msg("No reels from your plugs yet", "Plug into vendors to see their videos here.", <button onClick={() => setFeed("all")} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Browse all</button>)
+    : msg("No reels available", "Products with videos will appear here.");
+  else body = (
+    <div ref={scroller} className="h-dvh snap-y snap-mandatory overflow-y-scroll overscroll-contain" style={{ scrollbarWidth: "none" }}>
+      {reels.map((p, i) => (
+        <Reel key={p.id} item={p} index={i} active={i === active} near={Math.abs(i - active) <= 1}
+          muted={muted} paused={paused || searching} display={priceOf(p)}
+          saved={isProductSaved(p.id)} followed={isVendorSaved(p.vendorId)} inCart={(cartItems || []).some((c) => c.id === p.id)}
+          onSave={onSave} onCart={onCart} onFollow={onFollow} onTap={() => setPaused((v) => !v)} />
+      ))}
+      {loadingMore && <div className="grid h-16 place-items-center"><span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" /></div>}
+    </div>
+  );
 
   return (
-    <div className="container-page space-y-8 py-4">
-      {/* pull-to-refresh indicator (phones) */}
-      {pull > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 top-14 z-30 flex justify-center md:hidden" style={{ transform: `translateY(${pull * 0.6}px)` }}>
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-white shadow-card">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
-              className={`text-brand-600 ${refreshing ? "animate-spin" : ""}`}
-              style={refreshing ? undefined : { transform: `rotate(${Math.min(pull / PULL_AT, 1) * 360}deg)`, opacity: Math.min(pull / PULL_AT, 1) }}>
-              <path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" />
-            </svg>
-          </span>
+    <div className="fixed inset-0 z-[45] bg-black">
+      {body}
+      {toast && <div className="pointer-events-none absolute inset-x-0 top-20 z-20 mx-auto w-fit max-w-[80%] rounded-full bg-white px-4 py-2 text-center text-sm font-bold text-ink-900 shadow-lg">{toast}</div>}
+      <VariantModal isOpen={!!variantFor} product={variantFor} onClose={() => setVariantFor(null)} onConfirm={addNow} />
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(env(safe-area-inset-top),12px)]">
+        <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} aria-label="Close reels" className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={CLOSE} size={22} /></button>
+        <div className="pointer-events-auto flex gap-5 text-white">
+          {[["my-plugs", "My Plugs"], ["all", "All"]].map(([k, label]) => (
+            <button key={k} onClick={() => setFeed(k)} className={`border-b-2 px-1 pb-1 text-base font-extrabold ${feed === k ? "border-white" : "border-transparent opacity-60"}`}>{label}</button>
+          ))}
         </div>
-      )}
-
-      {/* Header & Search */}
-      <section>
-        {locationLabel && (
-          <p className="flex items-center gap-1 text-xs font-semibold text-ink-400">
-            <MapPinIcon size={13} /> {locationLabel}
-          </p>
-        )}
-        <h1 className="mt-1 text-xl font-extrabold tracking-tight text-ink-900">
-          {hello.word}
-          {firstName && `, ${firstName}`}
-        </h1>
-
-        <form onSubmit={handleSearchSubmit} className="relative mt-4 block md:hidden">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400">
-            <SearchIcon size={18} />
-          </span>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="input pl-10 shadow-sm"
-            placeholder={t.search}
-          />
-        </form>
-
-        {/* desktop: the search lives in the top bar, so a banner sits here instead */}
-        <div className="mt-4 hidden md:block">
-          <PromoBanner compact />
+        <div className="pointer-events-auto flex items-center gap-3">
+          <button onClick={() => setSearching(true)} aria-label="Search videos" className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={SEARCH} size={20} /></button>
+          <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Turn sound off"} className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={muted ? MUTED : SPEAKER} size={22} /></button>
         </div>
-      </section>
-
-      {/* Tabs */}
-      <div className="-mt-4 flex border-b border-ink-100">
-        {[["for-you", "For you"], ["plugs", "My Plugs"]].map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`flex-1 border-b-2 py-2.5 text-sm font-bold transition ${
-              tab === key ? "border-brand-600 text-ink-900" : "border-transparent text-ink-400"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
       </div>
 
-      {tab === "plugs" ? (
-        <section>
-          {!user ? (
-            <div className="rounded-2xl bg-white p-6 text-center shadow-card">
-              <p className="text-sm text-ink-500">Log in to see products from vendors you plug into.</p>
-              <button type="button" onClick={() => askLogin("see your plugs")} className="btn-primary mt-3">Log in</button>
-            </div>
-          ) : loading ? (
-            <ProductSkeleton />
-          ) : plugProducts.length === 0 ? (
-            <div className="rounded-2xl bg-white p-6 text-center shadow-card">
-              <p className="text-sm text-ink-500">
-                {(savedVendors || []).length
-                  ? "No products from your plugs yet. Check back soon."
-                  : "Plug into vendors to see their products here."}
-              </p>
-              <Link href="/vendors" className="btn-primary mt-3 inline-block">Discover vendors</Link>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {plugProducts.map((p) => (
-                <TrackImpression key={p.id} id={p.id}>
-                  <ProductCard product={p} vendor={vendorById[p.vendorId]} onAddToCart={quickAdd} />
-                </TrackImpression>
-              ))}
-            </div>
-          )}
-        </section>
-      ) : (
-      <>
-      {/* For you (location feed) */}
-      <section>
-        <SectionHeader title="For you" />
-        {loading ? (
-          <ProductSkeleton />
-        ) : forYou.length === 0 ? (
-          <p className="rounded-2xl bg-white p-6 text-center text-sm text-ink-500 shadow-card">
-            No products available yet. Check back soon.
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {forYou.map((p) => (
-              <TrackImpression key={p.id} id={p.id}>
-                <ProductCard
-                  product={p}
-                  vendor={vendorById[p.vendorId]}
-                  onAddToCart={quickAdd}
-                />
-              </TrackImpression>
-            ))}
+      {searching && (
+        <div className="absolute inset-0 z-30 flex flex-col bg-black text-white">
+          <div className="mx-auto flex w-full max-w-[460px] items-center gap-2 px-3 pb-3 pt-[max(env(safe-area-inset-top),12px)]">
+            <button onClick={() => setSearching(false)} aria-label="Close search" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10"><Icon d={CLOSE} size={20} /></button>
+            <input
+              autoFocus
+              value={sq}
+              onChange={(e) => setSq(e.target.value)}
+              placeholder="Search videos by item or vendor"
+              className="h-10 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-sm font-semibold text-white placeholder-white/50 outline-none"
+            />
           </div>
-        )}
-      </section>
-
-      {/* Vendors near you (first strip) */}
-      <VendorStrip list={vendorBlock(0)} seeMore={seeMore} isVendorSaved={isVendorSaved} toggleSaveVendor={toggleSaveVendor} />
-
-      {/* Categories */}
-      {categorySections.map(({ name, items }, idx) => (
-        <Fragment key={name}>
-        <section>
-          <SectionHeader
-            title={name}
-            href={`/categories/${encodeURIComponent(name)}`}
-            seeMore={seeMore}
-          />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {items.map((p) => (
-              <TrackImpression key={p.id} id={p.id}>
-                <ProductCard
-                  product={p}
-                  vendor={vendorById[p.vendorId]}
-                  onAddToCart={quickAdd}
-                />
-              </TrackImpression>
-            ))}
+          <div className="mx-auto w-full max-w-[460px] flex-1 overflow-y-auto px-3 pb-6">
+            {!sq.trim() ? (
+              <p className="py-20 text-center text-sm text-white/60">Search for items and vendors that have videos.</p>
+            ) : sresults.length === 0 ? (
+              <p className="py-20 text-center text-sm text-white/60">No videos found for "{sq.trim()}".</p>
+            ) : (
+              <>
+                <p className="mb-2 text-xs font-bold text-white/50">{sresults.length} video{sresults.length === 1 ? "" : "s"}</p>
+                <div className="space-y-2">
+                  {sresults.map((p) => (
+                    <button key={p.id} onClick={() => openResult(p)} className="flex w-full items-center gap-3 rounded-2xl bg-white/10 p-2 text-left active:bg-white/20">
+                      <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white/10">
+                        {p.images?.[0] && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.images[0]} alt="" className="h-full w-full object-cover" />
+                        )}
+                        <span className="absolute bottom-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[9px]">▶</span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold">{p.name}</span>
+                        {p.vendorName && <span className="block truncate text-xs text-white/60">@{p.vendorName}</span>}
+                        <span className="block text-sm font-black">{priceOf(p)}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
-        </section>
-        {/* rhythm: category, ad, category, vendors, category, ad, ... */}
-        {idx % 2 === 0 ? (
-          <PromoBanner startAt={Math.floor(idx / 2) % 2} />
-        ) : (
-          <VendorStrip
-            list={vendorBlock(Math.floor(idx / 2) + 1)}
-            seeMore={seeMore}
-            isVendorSaved={isVendorSaved}
-            toggleSaveVendor={toggleSaveVendor}
-          />
-        )}
-        </Fragment>
-      ))}
-      </>
+        </div>
       )}
-
-      {/* Floating Discovery button */}
-      <Link
-        href="/vendors"
-        aria-label="Discovery"
-        className="fixed bottom-24 right-4 z-30 flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-3 text-sm font-bold text-white shadow-lg active:scale-95 md:bottom-8 md:right-8"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" />
-        </svg>
-        Discovery
-      </Link>
-
-      <VariantModal {...modalProps} />
     </div>
   );
 }
