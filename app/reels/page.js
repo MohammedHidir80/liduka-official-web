@@ -19,6 +19,7 @@ const Icon = ({ d, fill = "none", size = 26 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 const HEART = "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z";
+const SEARCH = "M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z";
 const SPEAKER = "M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14";
 const MUTED = "M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6";
 const CLOSE = "M18 6 6 18M6 6l12 12";
@@ -107,7 +108,7 @@ export default function ReelsPage() {
   const cur = user?.currency || "GHS";
   const { items, loading, loadingMore, error, loadMore, retry } = useWebReels({ countryCode: user?.countryCode, city: user?.city, region: user?.region });
 
-  const [feed, setFeed] = useState("all"); // "all" | "for-you" (vendors you follow)
+  const [feed, setFeed] = useState("all"); // "all" | "my-plugs" (vendors you plug into)
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [active, setActive] = useState(0);
@@ -115,8 +116,10 @@ export default function ReelsPage() {
   const [variantFor, setVariantFor] = useState(null);
   const [toast, setToast] = useState("");
   const scroller = useRef(null);
+  const [searching, setSearching] = useState(false);
+  const [sq, setSq] = useState("");
 
-  const reels = useMemo(() => (feed === "for-you" ? items.filter((p) => isVendorSaved(p.vendorId)) : items), [items, feed, isVendorSaved]);
+  const reels = useMemo(() => (feed === "my-plugs" ? items.filter((p) => isVendorSaved(p.vendorId)) : items), [items, feed, isVendorSaved]);
 
   // prices in the buyer's own currency
   useEffect(() => {
@@ -129,6 +132,23 @@ export default function ReelsPage() {
   const priceOf = (p) => {
     const rate = p.currency === cur ? 1 : rates[`${p.currency}_${cur}`];
     return rate ? formatPrice(p.price * rate, cur) : formatPrice(p.price, p.currency);
+  };
+
+  // search: only products that have a video (every reel item does), by name, category or vendor
+  const sresults = useMemo(() => {
+    const t = sq.trim().toLowerCase();
+    if (!t) return [];
+    return items.filter((p) => [p.name, p.category, p.vendorName].filter(Boolean).some((f) => String(f).toLowerCase().includes(t)));
+  }, [items, sq]);
+
+  const openResult = (p) => {
+    const idx = items.findIndex((x) => x.id === p.id);
+    setSearching(false);
+    setFeed("all");
+    setTimeout(() => {
+      const el = scroller.current;
+      if (el && idx >= 0) { el.scrollTo({ top: idx * el.clientHeight }); setActive(idx); setPaused(false); }
+    }, 60);
   };
 
   // which reel is on screen
@@ -182,14 +202,14 @@ export default function ReelsPage() {
   );
   if (loading) body = <div className="grid h-full place-items-center"><span className="h-9 w-9 animate-spin rounded-full border-4 border-white/30 border-t-white" /></div>;
   else if (error && reels.length === 0) body = msg("Couldn't load reels", "", <button onClick={retry} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Try again</button>);
-  else if (reels.length === 0) body = feed === "for-you"
-    ? msg("No reels for you yet", "Plug into vendors to see their videos here.", <button onClick={() => setFeed("all")} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Browse all</button>)
+  else if (reels.length === 0) body = feed === "my-plugs"
+    ? msg("No reels from your plugs yet", "Plug into vendors to see their videos here.", <button onClick={() => setFeed("all")} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Browse all</button>)
     : msg("No reels available", "Products with videos will appear here.");
   else body = (
     <div ref={scroller} className="h-dvh snap-y snap-mandatory overflow-y-scroll overscroll-contain" style={{ scrollbarWidth: "none" }}>
       {reels.map((p, i) => (
         <Reel key={p.id} item={p} index={i} active={i === active} near={Math.abs(i - active) <= 1}
-          muted={muted} paused={paused} display={priceOf(p)}
+          muted={muted} paused={paused || searching} display={priceOf(p)}
           saved={isProductSaved(p.id)} followed={isVendorSaved(p.vendorId)} inCart={(cartItems || []).some((c) => c.id === p.id)}
           onSave={onSave} onCart={onCart} onFollow={onFollow} onTap={() => setPaused((v) => !v)} />
       ))}
@@ -209,8 +229,55 @@ export default function ReelsPage() {
             <button key={k} onClick={() => setFeed(k)} className={`border-b-2 px-1 pb-1 text-base font-extrabold ${feed === k ? "border-white" : "border-transparent opacity-60"}`}>{label}</button>
           ))}
         </div>
-        <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Turn sound off"} className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={muted ? MUTED : SPEAKER} size={22} /></button>
+        <div className="pointer-events-auto flex items-center gap-3">
+          <button onClick={() => setSearching(true)} aria-label="Search videos" className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={SEARCH} size={20} /></button>
+          <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Turn sound off"} className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={muted ? MUTED : SPEAKER} size={22} /></button>
+        </div>
       </div>
+
+      {searching && (
+        <div className="absolute inset-0 z-30 flex flex-col bg-black text-white">
+          <div className="mx-auto flex w-full max-w-[460px] items-center gap-2 px-3 pb-3 pt-[max(env(safe-area-inset-top),12px)]">
+            <button onClick={() => setSearching(false)} aria-label="Close search" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10"><Icon d={CLOSE} size={20} /></button>
+            <input
+              autoFocus
+              value={sq}
+              onChange={(e) => setSq(e.target.value)}
+              placeholder="Search videos by item or vendor"
+              className="h-10 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-sm font-semibold text-white placeholder-white/50 outline-none"
+            />
+          </div>
+          <div className="mx-auto w-full max-w-[460px] flex-1 overflow-y-auto px-3 pb-6">
+            {!sq.trim() ? (
+              <p className="py-20 text-center text-sm text-white/60">Search for items and vendors that have videos.</p>
+            ) : sresults.length === 0 ? (
+              <p className="py-20 text-center text-sm text-white/60">No videos found for "{sq.trim()}".</p>
+            ) : (
+              <>
+                <p className="mb-2 text-xs font-bold text-white/50">{sresults.length} video{sresults.length === 1 ? "" : "s"}</p>
+                <div className="space-y-2">
+                  {sresults.map((p) => (
+                    <button key={p.id} onClick={() => openResult(p)} className="flex w-full items-center gap-3 rounded-2xl bg-white/10 p-2 text-left active:bg-white/20">
+                      <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white/10">
+                        {p.images?.[0] && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.images[0]} alt="" className="h-full w-full object-cover" />
+                        )}
+                        <span className="absolute bottom-1 right-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-[9px]">▶</span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold">{p.name}</span>
+                        {p.vendorName && <span className="block truncate text-xs text-white/60">@{p.vendorName}</span>}
+                        <span className="block text-sm font-black">{priceOf(p)}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
