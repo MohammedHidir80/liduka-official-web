@@ -33,7 +33,17 @@ function SearchResultsContent() {
 
   const q = query.toLowerCase();
 
-  const matchedProducts = useMemo(() => {
+  // Filters: what to show, and a price range (items only)
+  const [show, setShow] = useState("all"); // all | items | vendors
+  const [minP, setMinP] = useState("");
+  const [maxP, setMaxP] = useState("");
+  const cur = user?.currency || "GHS";
+  const amount = (p) => Number(p.displayAmount ?? p.price) || 0;
+  const lo = minP === "" ? null : Number(minP);
+  const hi = maxP === "" ? null : Number(maxP);
+  const priceOn = lo !== null || hi !== null;
+
+  const textMatched = useMemo(() => {
     if (!q) return [];
     const rank = (p) => {
       const n = (p.name || "").toLowerCase();
@@ -48,6 +58,15 @@ function SearchResultsContent() {
       .sort((a, b) => rank(a) - rank(b));
   }, [products, q]);
 
+  const matchedProducts = useMemo(
+    () =>
+      textMatched.filter((p) => {
+        const a = amount(p);
+        return (lo === null || a >= lo) && (hi === null || a <= hi);
+      }),
+    [textMatched, lo, hi]
+  );
+
   const matchedVendors = useMemo(
     () => (q ? vendors.filter((v) => v.name.toLowerCase().includes(q)) : []),
     [vendors, q]
@@ -59,7 +78,9 @@ function SearchResultsContent() {
   };
 
   const busy = loading || vendorsLoading;
-  const hasResults = matchedVendors.length > 0 || matchedProducts.length > 0;
+  const showVendors = show !== "items";
+  const showItems = show !== "vendors";
+  const hasResults = (showVendors && matchedVendors.length > 0) || (showItems && matchedProducts.length > 0);
 
   return (
     <div className="container-page max-w-5xl py-4 md:py-6">
@@ -87,6 +108,59 @@ function SearchResultsContent() {
         </form>
       </div>
 
+      {query && (
+        <div className="mb-5 space-y-3">
+          <div className="flex gap-2">
+            {[
+              ["all", "All"],
+              ["items", `Items (${textMatched.length})`],
+              ["vendors", `Vendors (${matchedVendors.length})`],
+            ].map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setShow(k)}
+                className={`rounded-full px-4 py-1.5 text-sm font-bold transition ${
+                  show === k ? "bg-brand-600 text-white" : "bg-ink-100 text-ink-600"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {showItems && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-semibold text-ink-500">Price ({cur})</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                value={minP}
+                onChange={(e) => setMinP(e.target.value)}
+                placeholder="Min"
+                className="input h-9 w-24 px-3"
+              />
+              <span className="text-ink-400">to</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                value={maxP}
+                onChange={(e) => setMaxP(e.target.value)}
+                placeholder="Max"
+                className="input h-9 w-24 px-3"
+              />
+              {priceOn && (
+                <button type="button" onClick={() => { setMinP(""); setMaxP(""); }} className="font-bold text-brand-600">
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {!query ? (
         <p className="py-20 text-center text-sm text-ink-500">Type something to start searching...</p>
       ) : busy ? (
@@ -103,14 +177,16 @@ function SearchResultsContent() {
           <h2 className="mb-1 text-lg font-bold text-ink-900">
             {t.noResults} "{query}"
           </h2>
-          <p className="mb-6 text-sm text-ink-500">Try checking your spelling or using more general terms.</p>
+          <p className="mb-6 text-sm text-ink-500">
+            {priceOn ? "Try widening your price range." : "Try checking your spelling or using more general terms."}
+          </p>
           <button onClick={() => router.push("/")} className="btn-primary">
             Back to Home
           </button>
         </div>
       ) : (
         <div className="space-y-8">
-          {matchedVendors.length > 0 && (
+          {showVendors && matchedVendors.length > 0 && (
             <section>
               <h2 className="mb-3 text-base font-extrabold tracking-tight text-ink-900">
                 Vendors ({matchedVendors.length})
@@ -142,10 +218,10 @@ function SearchResultsContent() {
             </section>
           )}
 
-          {matchedProducts.length > 0 && (
+          {showItems && matchedProducts.length > 0 && (
             <section>
               <h2 className="mb-3 text-base font-extrabold tracking-tight text-ink-900">
-                Products ({matchedProducts.length})
+                Items ({matchedProducts.length})
               </h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {matchedProducts.map((p) => (
