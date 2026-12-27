@@ -20,12 +20,13 @@ const Icon = ({ d, fill = "none", size = 26 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 const HEART = "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z";
+const SHARE = "M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13";
 const SEARCH = "M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z";
 const SPEAKER = "M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14";
 const MUTED = "M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6";
 const CLOSE = "M18 6 6 18M6 6l12 12";
 
-function Reel({ item, index, active, near, muted, display, saved, followed, inCart, onSave, onCart, onFollow, onTap, paused }) {
+function Reel({ item, index, active, near, muted, display, saved, followed, inCart, onSave, onCart, onFollow, onShare, onTap, paused }) {
   const ref = useRef(null);
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -89,6 +90,9 @@ function Reel({ item, index, active, near, muted, display, saved, followed, inCa
             </button>
             <button onClick={() => onCart(item)} aria-label="Add to cart" className={`grid h-12 w-12 place-items-center rounded-full backdrop-blur active:scale-90 ${inCart ? "bg-brand-600" : "bg-black/40"}`}>
               <CartIcon size={24} />
+            </button>
+            <button onClick={() => onShare(item)} aria-label="Share" className="grid h-12 w-12 place-items-center rounded-full bg-black/40 backdrop-blur active:scale-90">
+              <Icon d={SHARE} size={24} />
             </button>
             {item.vendorId && (
               <button onClick={() => onFollow(item)} className={`rounded-full px-3 py-2 text-xs font-extrabold backdrop-blur ${followed ? "bg-white/25 text-white" : "bg-white text-ink-900"}`}>
@@ -190,6 +194,18 @@ export default function ReelsPage() {
     else addNow(p, 1, null);
   };
   const onSave = (p) => (user ? toggleSaveProduct(p.id) : askLogin("save products"));
+  const onShare = async (p) => {
+    const url = `${window.location.origin}/products/${p.id}`;
+    const data = { title: p.name, text: `${p.name} on liduka`, url };
+    try {
+      if (navigator.share) { await navigator.share(data); return; }
+      await navigator.clipboard.writeText(url);
+      say("Link copied");
+    } catch (e) {
+      if (e?.name === "AbortError") return; // person closed the share sheet
+      try { await navigator.clipboard.writeText(url); say("Link copied"); } catch { say("Could not share"); }
+    }
+  };
   const onFollow = (p) => (user ? toggleSaveVendor(p.vendorId) : askLogin("plug into vendors"));
 
   let body;
@@ -214,7 +230,7 @@ export default function ReelsPage() {
         <Reel key={p.id} item={p} index={i} active={i === active} near={Math.abs(i - active) <= 1}
           muted={muted} paused={paused || searching} display={priceOf(p)}
           saved={isProductSaved(p.id)} followed={isVendorSaved(p.vendorId)} inCart={(cartItems || []).some((c) => c.id === p.id)}
-          onSave={onSave} onCart={onCart} onFollow={onFollow} onTap={() => setPaused((v) => !v)} />
+          onSave={onSave} onCart={onCart} onFollow={onFollow} onShare={onShare} onTap={() => setPaused((v) => !v)} />
       ))}
       {loadingMore && <div className="grid h-16 place-items-center"><span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" /></div>}
     </div>
