@@ -21,6 +21,7 @@ const Icon = ({ d, fill = "none", size = 26 }) => (
 );
 const HEART = "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z";
 const SHARE = "M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13";
+const FILTER = "M22 3H2l8 9.46V19l4 2v-8.54L22 3z";
 const SEARCH = "M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z";
 const SPEAKER = "M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14";
 const MUTED = "M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6";
@@ -126,7 +127,58 @@ export default function ReelsPage() {
   const [searching, setSearching] = useState(false);
   const [sq, setSq] = useState("");
 
-  const reels = useMemo(() => (feed === "my-plugs" ? items.filter((p) => isVendorSaved(p.vendorId)) : items), [items, feed, isVendorSaved]);
+  // filter (floating button): category and price, prices in the buyer's own currency
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [cat, setCat] = useState("All");
+  const [minP, setMinP] = useState("");
+  const [maxP, setMaxP] = useState("");
+  const lo = minP === "" ? null : Number(minP);
+  const hi = maxP === "" ? null : Number(maxP);
+  const filterOn = cat !== "All" || lo !== null || hi !== null;
+  const amountOf = (p) => (p.currency === cur ? p.price : rates[`${p.currency}_${cur}`] ? p.price * rates[`${p.currency}_${cur}`] : p.price);
+  const categories = useMemo(() => ["All", ...Array.from(new Set(items.map((p) => p.category).filter(Boolean))).sort()], [items]);
+
+  const reels = useMemo(() => {
+    let list = feed === "my-plugs" ? items.filter((p) => isVendorSaved(p.vendorId)) : items;
+    if (cat !== "All") list = list.filter((p) => p.category === cat);
+    if (lo !== null || hi !== null) {
+      list = list.filter((p) => { const a = amountOf(p); return (lo === null || a >= lo) && (hi === null || a <= hi); });
+    }
+    return list;
+  }, [items, feed, isVendorSaved, cat, lo, hi, rates, cur]); // eslint-disable-line
+  const clearFilters = () => { setCat("All"); setMinP(""); setMaxP(""); };
+
+  // the filter button can be dragged anywhere; a tap (no drag) opens the panel
+  const [pos, setPos] = useState(null);
+  const drag = useRef(null);
+  useEffect(() => {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem("liduka:reelsFilterPos")); } catch {}
+    const w = window.innerWidth, h = window.innerHeight;
+    setPos(p && p.x >= 0 && p.x <= w - 48 && p.y >= 0 && p.y <= h - 48 ? p : { x: w - 64, y: Math.round(h * 0.4) });
+  }, []);
+  const onDragStart = (e) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { sx: e.clientX, sy: e.clientY, ox: pos.x, oy: pos.y, moved: false };
+  };
+  const onDragMove = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    if (!d.moved && Math.hypot(dx, dy) < 6) return;
+    d.moved = true;
+    setPos({
+      x: Math.min(Math.max(d.ox + dx, 8), window.innerWidth - 56),
+      y: Math.min(Math.max(d.oy + dy, 70), window.innerHeight - 64),
+    });
+  };
+  const onDragEnd = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    if (d.moved) { try { localStorage.setItem("liduka:reelsFilterPos", JSON.stringify(pos)); } catch {} }
+    else setFilterOpen(true);
+  };
 
   // prices in the buyer's own currency
   useEffect(() => {
@@ -168,10 +220,10 @@ export default function ReelsPage() {
     );
     root.querySelectorAll("section[data-index]").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [reels.length, feed, loading]);
+  }, [reels.length, feed, loading, cat, lo, hi]);
 
   useEffect(() => { if (reels.length && active >= reels.length - 3) loadMore(); }, [active, reels.length]); // eslint-disable-line
-  useEffect(() => { setActive(0); scroller.current?.scrollTo({ top: 0 }); }, [feed]);
+  useEffect(() => { setActive(0); scroller.current?.scrollTo({ top: 0 }); }, [feed, cat, lo, hi]);
 
   // lock the page behind the feed so only the reels scroll
   useEffect(() => {
@@ -180,7 +232,6 @@ export default function ReelsPage() {
     return () => { document.body.style.overflow = prev; };
   }, []);
 
-  const amountOf = (p) => (p.currency === cur ? p.price : rates[`${p.currency}_${cur}`] ? p.price * rates[`${p.currency}_${cur}`] : p.price);
   const say = (m) => { setToast(m); setTimeout(() => setToast(""), 2200); };
   const addNow = (product, qty, variant) => {
     const r = addToCart(product, qty, variant);
@@ -221,6 +272,7 @@ export default function ReelsPage() {
   );
   if (loading) body = <div className="grid h-full place-items-center"><span className="h-9 w-9 animate-spin rounded-full border-4 border-white/30 border-t-white" /></div>;
   else if (error && reels.length === 0) body = msg("Couldn't load reels", "", <button onClick={retry} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Try again</button>);
+  else if (reels.length === 0 && filterOn) body = msg("No reels match your filters", "Try another category or a wider price range.", <button onClick={clearFilters} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Clear filters</button>);
   else if (reels.length === 0) body = feed === "my-plugs"
     ? msg("No reels from your plugs yet", "Plug into vendors to see their videos here.", <button onClick={() => setFeed("all")} className="mt-4 rounded-full bg-brand-600 px-6 py-3 font-black">Browse all</button>)
     : msg("No reels available", "Products with videos will appear here.");
@@ -228,7 +280,7 @@ export default function ReelsPage() {
     <div ref={scroller} className="h-dvh snap-y snap-mandatory overflow-y-scroll overscroll-contain" style={{ scrollbarWidth: "none" }}>
       {reels.map((p, i) => (
         <Reel key={p.id} item={p} index={i} active={i === active} near={Math.abs(i - active) <= 1}
-          muted={muted} paused={paused || searching} display={priceOf(p)}
+          muted={muted} paused={paused || searching || filterOpen} display={priceOf(p)}
           saved={isProductSaved(p.id)} followed={isVendorSaved(p.vendorId)} inCart={(cartItems || []).some((c) => c.id === p.id)}
           onSave={onSave} onCart={onCart} onFollow={onFollow} onShare={onShare} onTap={() => setPaused((v) => !v)} />
       ))}
@@ -253,6 +305,52 @@ export default function ReelsPage() {
           <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "Turn sound on" : "Turn sound off"} className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur"><Icon d={muted ? MUTED : SPEAKER} size={22} /></button>
         </div>
       </div>
+
+      {/* floating filter button: drag it anywhere, tap to open */}
+      {pos && !searching && !filterOpen && (
+        <button
+          onPointerDown={onDragStart}
+          onPointerMove={onDragMove}
+          onPointerUp={onDragEnd}
+          onPointerCancel={() => { drag.current = null; }}
+          aria-label="Filter reels"
+          style={{ left: pos.x, top: pos.y, touchAction: "none" }}
+          className="fixed z-20 grid h-12 w-12 cursor-grab select-none place-items-center rounded-full bg-brand-600 text-white shadow-lg active:cursor-grabbing"
+        >
+          <Icon d={FILTER} size={22} />
+          {filterOn && <span className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-white bg-rose-500" />}
+        </button>
+      )}
+
+      {filterOpen && (
+        <div className="absolute inset-0 z-40 flex items-end bg-black/60" onClick={() => setFilterOpen(false)}>
+          <div className="mx-auto w-full max-w-[460px] rounded-t-3xl bg-white p-5 text-ink-900" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold">Filter reels</h2>
+              <button onClick={() => setFilterOpen(false)} aria-label="Close filter" className="grid h-9 w-9 place-items-center rounded-full bg-ink-100"><Icon d={CLOSE} size={18} /></button>
+            </div>
+
+            <p className="mt-4 text-sm font-bold text-ink-500">Category</p>
+            <div className="mt-2 flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+              {categories.map((c) => (
+                <button key={c} onClick={() => setCat(c)} className={`rounded-full border px-3.5 py-1.5 text-sm font-bold ${cat === c ? "border-brand-600 bg-brand-600 text-white" : "border-ink-200 bg-white text-ink-700"}`}>{c}</button>
+              ))}
+            </div>
+
+            <p className="mt-4 text-sm font-bold text-ink-500">Price ({cur})</p>
+            <div className="mt-2 flex items-center gap-2">
+              <input type="number" inputMode="decimal" min="0" value={minP} onChange={(e) => setMinP(e.target.value)} placeholder="Min" className="input h-10 min-w-0 flex-1" />
+              <span className="text-ink-400">to</span>
+              <input type="number" inputMode="decimal" min="0" value={maxP} onChange={(e) => setMaxP(e.target.value)} placeholder="Max" className="input h-10 min-w-0 flex-1" />
+            </div>
+
+            <div className="mt-5 flex gap-3">
+              <button onClick={clearFilters} disabled={!filterOn} className="btn btn-ghost flex-1 disabled:opacity-40">Clear</button>
+              <button onClick={() => setFilterOpen(false)} className="btn btn-primary flex-1">Show reels</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {searching && (
         <div className="absolute inset-0 z-30 flex flex-col bg-black text-white">
