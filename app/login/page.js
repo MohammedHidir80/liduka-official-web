@@ -35,7 +35,7 @@ const COMMON = [
   "ghana123", "nigeria123", "kenya123", "football1", "11111111", "00000000", "asdfghjkl",
 ];
 
-// Required rules block signup; "special" and length 12+ only raise the strength.
+// Required rules block signup (Firebase also requires a symbol); length 12+ only raises the strength.
 function checkPassword(pw, { email = "", name = "" } = {}) {
   const lower = pw.toLowerCase();
   const local = email.split("@")[0].toLowerCase();
@@ -45,16 +45,15 @@ function checkPassword(pw, { email = "", name = "" } = {}) {
     { id: "lower", label: "A lowercase letter", ok: /[a-z]/.test(pw) },
     { id: "upper", label: "An uppercase letter", ok: /[A-Z]/.test(pw) },
     { id: "num", label: "A number", ok: /\d/.test(pw) },
+    { id: "sym", label: "A symbol (! @ # $ …)", ok: /[^A-Za-z0-9]/.test(pw) },
   ];
   const common = COMMON.some((c) => lower === c || (c.length >= 6 && lower.includes(c)));
   const personal = (local.length >= 4 && lower.includes(local)) || (first.length >= 4 && lower.includes(first));
   const requiredOk = rules.every((r) => r.ok) && !common && !personal;
-  const special = /[^A-Za-z0-9]/.test(pw);
-  let score = rules.filter((r) => r.ok).length - 1; // 0..3
-  if (special) score += 1;
+  let score = rules.filter((r) => r.ok).length - 1; // 0..4
   if (pw.length >= 12) score += 1;
   if (common || personal) score = 0;
-  const level = !pw ? 0 : !requiredOk ? Math.min(score, 1) : score >= 4 ? 4 : score >= 3 ? 3 : 2;
+  const level = !pw ? 0 : !requiredOk ? Math.min(score, 1) : score >= 5 ? 4 : score >= 4 ? 3 : 2;
   return { rules, common, personal, requiredOk, level };
 }
 const STRENGTH = [
@@ -115,7 +114,7 @@ export default function LoginPage() {
             ? "That password is too common. Pick something only you would know."
             : pwCheck.personal
               ? "Your password shouldn't contain your name or email."
-              : "Use at least 8 characters with a lowercase letter, an uppercase letter and a number."
+              : "Use at least 8 characters with a lowercase letter, an uppercase letter, a number and a symbol (! @ # $ …)."
         );
       if (geo !== "ok") return fail("Country", geo === "unsupported" ? "Liduka isn't available in your country yet." : "We need to confirm your country first. Please wait or tap Retry.");
     } else if (!email.trim() || !password.trim()) {
@@ -148,7 +147,7 @@ export default function LoginPage() {
     } catch (err) {
       console.log("Auth Error:", err);
       if (err?.code === "auth/password-does-not-meet-requirements") {
-        return fail("Choose a stronger password", "Use at least 8 characters with a lowercase letter, an uppercase letter and a number.");
+        return fail("Choose a stronger password", "Use at least 8 characters with a lowercase letter, an uppercase letter, a number and a symbol (! @ # $ …).");
       }
       const { title, message } = getAuthError(err);
       fail(title, message);

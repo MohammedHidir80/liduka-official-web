@@ -48,7 +48,7 @@ export default function VendorProfilePage() {
     return () => { u1(); u2(); };
   }, [user]);
 
-  const shopLink = user ? `${window.location.origin}/vendors/${user.uid}` : "";
+  const shopLink = user ? `${window.location.origin}/vendors/${info?.username || user.uid}` : "";
 
   const pick = async (type, file) => {
     if (!file || !user) return;
