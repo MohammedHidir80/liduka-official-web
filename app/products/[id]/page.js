@@ -23,6 +23,7 @@ import MoreFromVendor from "@/components/MoreFromVendor";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import { askLogin } from "@/components/LoginPrompt";
 import { trackView } from "@/lib/productStats";
+import { downloadWatermarked, downloadError } from "@/utils/downloadMedia";
 import {
   StarIcon, StarFilledIcon, HeartIcon, MapPinIcon, ChevronLeftIcon, CheckIcon,
 } from "@/components/icons";
@@ -86,6 +87,25 @@ function ProductView({ product, vendor, reviewsState }) {
   const [flash, setFlash] = useState(false);
   const [shareMsg, setShareMsg] = useState(""); // small toast after copying the link
   const optionsRef = useRef(null);
+  const [dlBusy, setDlBusy] = useState(""); // which file is being prepared ("" = none)
+
+  // Download a photo or the video with the liduka watermark + the vendor's @username
+  const download = async (url, key) => {
+    if (!url || dlBusy) return;
+    if (!user) return askLogin("download photos and videos");
+    setDlBusy(key);
+    setShareMsg("Preparing your download…");
+    try {
+      await downloadWatermarked(product.id, url);
+      setShareMsg("Download started");
+    } catch (e) {
+      console.log("Download error:", e?.code, e?.message);
+      setShareMsg(downloadError(e));
+    } finally {
+      setDlBusy("");
+      setTimeout(() => setShareMsg(""), 2500);
+    }
+  };
 
   // Verified tick: read straight from the vendor's profile, so it shows even if the product hook doesn't pass it on
   const [verified, setVerified] = useState(!!vendor?.verified);
@@ -212,6 +232,18 @@ function ProductView({ product, vendor, reviewsState }) {
               </div>
             )}
 
+            {images.length > 0 && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); download(images[activeImageIdx], `img${activeImageIdx}`); }}
+                disabled={!!dlBusy}
+                aria-label="Download photo"
+                className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/75 active:scale-95 disabled:opacity-60"
+              >
+                {dlBusy === `img${activeImageIdx}` ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>}
+              </button>
+            )}
+
             {product.discount > 0 && (
               <span className="absolute left-4 top-4 rounded-full bg-ink-900/85 px-3 py-1 text-xs font-bold text-white">
                 -{product.discount}% OFF
@@ -238,7 +270,18 @@ function ProductView({ product, vendor, reviewsState }) {
 
           {product.video && (
             <div className="mt-6">
-              <h3 className="mb-3 text-sm font-bold text-ink-900">Product Video</h3>
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-ink-900">Product Video</h3>
+                <button
+                  type="button"
+                  onClick={() => download(product.video, "video")}
+                  disabled={!!dlBusy}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 px-3 py-1.5 text-xs font-bold text-ink-700 transition hover:bg-ink-50 disabled:opacity-60"
+                >
+                  {dlBusy === "video" ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ink-300 border-t-ink-700" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>}
+                  {dlBusy === "video" ? "Preparing…" : "Download"}
+                </button>
+              </div>
               <div className="overflow-hidden rounded-2xl bg-black shadow-card">
                 <video
                   src={product.video}

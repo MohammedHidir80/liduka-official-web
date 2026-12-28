@@ -15,6 +15,7 @@ import { CartIcon } from "@/components/icons";
 import { askLogin } from "@/components/LoginPrompt";
 import { formatPrice, getExchangeRate } from "@/utils/currency";
 import useWebReels from "@/hooks/useWebReels";
+import { downloadWatermarked, downloadError } from "@/utils/downloadMedia";
 
 const Icon = ({ d, fill = "none", size = 26 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -25,9 +26,10 @@ const FILTER = "M22 3H2l8 9.46V19l4 2v-8.54L22 3z";
 const SEARCH = "M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z";
 const SPEAKER = "M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14";
 const MUTED = "M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6";
+const DOWNLOAD = "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3";
 const CLOSE = "M18 6 6 18M6 6l12 12";
 
-function Reel({ item, index, active, near, muted, display, saved, followed, inCart, onSave, onCart, onFollow, onShare, onTap, paused }) {
+function Reel({ item, index, active, near, muted, display, saved, followed, inCart, onSave, onCart, onFollow, onShare, onDownload, downloading, onTap, paused }) {
   const ref = useRef(null);
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -94,6 +96,9 @@ function Reel({ item, index, active, near, muted, display, saved, followed, inCa
             </button>
             <button onClick={() => onShare(item)} aria-label="Share" className="grid h-12 w-12 place-items-center rounded-full bg-black/40 backdrop-blur active:scale-90">
               <Icon d={SHARE} size={24} />
+            </button>
+            <button onClick={() => onDownload(item)} disabled={downloading} aria-label="Download video" className="grid h-12 w-12 place-items-center rounded-full bg-black/40 backdrop-blur active:scale-90 disabled:opacity-60">
+              {downloading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Icon d={DOWNLOAD} size={24} />}
             </button>
             {item.vendorId && (
               <button onClick={() => onFollow(item)} className={`rounded-full px-3 py-2 text-xs font-extrabold backdrop-blur ${followed ? "bg-white/25 text-white" : "bg-white text-ink-900"}`}>
@@ -257,6 +262,16 @@ export default function ReelsPage() {
       try { await navigator.clipboard.writeText(url); say("Link copied"); } catch { say("Could not share"); }
     }
   };
+  const [dlId, setDlId] = useState(""); // reel being prepared for download
+  const onDownload = async (p) => {
+    if (dlId) return;
+    if (!user) return askLogin("download videos");
+    setDlId(p.id);
+    say("Preparing your download…");
+    try { await downloadWatermarked(p.id, p.video); say("Download started"); }
+    catch (e) { console.log("Download error:", e?.code, e?.message); say(downloadError(e)); }
+    finally { setDlId(""); }
+  };
   const onFollow = (p) => (user ? toggleSaveVendor(p.vendorId) : askLogin("plug into vendors"));
 
   let body;
@@ -282,7 +297,7 @@ export default function ReelsPage() {
         <Reel key={p.id} item={p} index={i} active={i === active} near={Math.abs(i - active) <= 1}
           muted={muted} paused={paused || searching || filterOpen} display={priceOf(p)}
           saved={isProductSaved(p.id)} followed={isVendorSaved(p.vendorId)} inCart={(cartItems || []).some((c) => c.id === p.id)}
-          onSave={onSave} onCart={onCart} onFollow={onFollow} onShare={onShare} onTap={() => setPaused((v) => !v)} />
+          onSave={onSave} onCart={onCart} onFollow={onFollow} onShare={onShare} onDownload={onDownload} downloading={dlId === p.id} onTap={() => setPaused((v) => !v)} />
       ))}
       {loadingMore && <div className="grid h-16 place-items-center"><span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" /></div>}
     </div>
