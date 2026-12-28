@@ -3,14 +3,17 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { httpsCallable } from "firebase/functions";
+import { functions } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
 import { getAuthError } from "@/lib/auth";
 import { getUserLocation } from "@/utils/getUserLocation";
 import { normalizePhone, isValidPhone } from "@/utils/phone";
+import { normalizeUsername, usernameProblem } from "@/utils/username";
 import AuthHero from "@/components/AuthHero";
 import DetectedCountry from "@/components/DetectedCountry";
 import {
@@ -26,7 +29,7 @@ const COMMON = [
   "ghana123", "nigeria123", "kenya123", "football1", "11111111", "00000000", "asdfghjkl",
 ];
 
-// Required rules block signup; "special" and length 12+ only raise the strength.
+// Required rules block signup (they match the Firebase password policy); length 12+ raises the strength.
 function checkPassword(pw, { email = "", name = "" } = {}) {
   const lower = pw.toLowerCase();
   const local = email.split("@")[0].toLowerCase();
@@ -36,13 +39,12 @@ function checkPassword(pw, { email = "", name = "" } = {}) {
     { id: "lower", label: "A lowercase letter", ok: /[a-z]/.test(pw) },
     { id: "upper", label: "An uppercase letter", ok: /[A-Z]/.test(pw) },
     { id: "num", label: "A number", ok: /\d/.test(pw) },
+    { id: "sym", label: "A symbol (! @ # $ …)", ok: /[^A-Za-z0-9]/.test(pw) },
   ];
   const common = COMMON.some((c) => lower === c || (c.length >= 6 && lower.includes(c)));
   const personal = (local.length >= 4 && lower.includes(local)) || (first.length >= 4 && lower.includes(first));
   const requiredOk = rules.every((r) => r.ok) && !common && !personal;
-  const special = /[^A-Za-z0-9]/.test(pw);
-  let score = rules.filter((r) => r.ok).length - 1; // 0..3
-  if (special) score += 1;
+  let score = rules.filter((r) => r.ok).length - 2; // 0..3
   if (pw.length >= 12) score += 1;
   if (common || personal) score = 0;
   const level = !pw ? 0 : !requiredOk ? Math.min(score, 1) : score >= 4 ? 4 : score >= 3 ? 3 : 2;
@@ -70,6 +72,8 @@ export default function VendorAuthPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [username, setUsername] = useState("");
+  const [uStatus, setUStatus] = useState({ state: "idle", text: "" }); // idle | checking | ok | bad
   const [inviteCode, setInviteCode] = useState("");
   const [geo, setGeo] = useState("checking"); // country from the IP: checking | ok | unsupported | error
 
@@ -84,6 +88,24 @@ export default function VendorAuthPage() {
   };
 
   const pwCheck = checkPassword(password, { email, name: fullName });
+
+  // is the username free? (checked a moment after the vendor stops typing)
+  useEffect(() => {
+    if (!isSignUp || !username.trim()) { setUStatus({ state: "idle", text: "" }); return; }
+    const bad = usernameProblem(username);
+    if (bad) { setUStatus({ state: "bad", text: bad }); return; }
+    setUStatus({ state: "checking", text: "Checking…" });
+    let off = false;
+    const t = setTimeout(async () => {
+      try {
+        const { data } = await httpsCallable(functions, "checkUsername")({ username: normalizeUsername(username) });
+        if (!off) setUStatus(data.ok ? { state: "ok", text: "Available" } : { state: "bad", text: data.reason });
+      } catch {
+        if (!off) setUStatus({ state: "idle", text: "" }); // can't check now: the server checks again when you register
+      }
+    }, 500);
+    return () => { off = true; clearTimeout(t); };
+  }, [username, isSignUp]);
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -103,8 +125,11 @@ export default function VendorAuthPage() {
             ? "That password is too common. Pick something only you would know."
             : pwCheck.personal
             ? "Your password shouldn't contain your name or email."
-            : "Use at least 8 characters with a lowercase letter, an uppercase letter and a number."
+            : "Use at least 8 characters with a lowercase letter, an uppercase letter, a number and a symbol (like ! @ # $)."
         );
+      // the username is optional: if left empty, one is made from the business name (it can be changed later)
+      if (username.trim() && usernameProblem(username)) return fail("Check your username", usernameProblem(username));
+      if (username.trim() && uStatus.state === "bad") return fail("Check your username", uStatus.text);
       if (!inviteCode.trim()) return fail("Invite Code Required", "Please enter your invite code.");
       if (geo !== "ok") return fail("Country", geo === "unsupported" ? "liduka isn't available in your country yet." : "We need to confirm your country first. Please wait or tap Retry.");
       if (phone.trim() && !isValidPhone(phoneNorm))
@@ -136,6 +161,7 @@ export default function VendorAuthPage() {
           role: "vendor",
           userLocation,
           inviteCode,
+          username: normalizeUsername(username),
         });
 
         router.replace(`/vendor/verify-email?email=${encodeURIComponent(email.trim())}`);
@@ -146,7 +172,7 @@ export default function VendorAuthPage() {
     } catch (err) {
       console.log("Vendor auth error:", err);
       if (err?.code === "auth/password-does-not-meet-requirements") {
-        return fail("Choose a stronger password", "Use at least 8 characters with a lowercase letter, an uppercase letter and a number.");
+        return fail("Choose a stronger password", "Use at least 8 characters with a lowercase letter, an uppercase letter, a number and a symbol (like ! @ # $).");
       }
       const { title, message } = getAuthError(err);
       fail(
@@ -264,6 +290,29 @@ export default function VendorAuthPage() {
                       autoComplete="organization"
                     />
                   </div>
+                </div>
+
+                {/* Username */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-ink-600">
+                    Username <span className="font-normal text-ink-400">(optional)</span>
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-ink-400">@</span>
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
+                      className="input pl-8"
+                      placeholder="technova"
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      maxLength={21}
+                    />
+                  </div>
+                  <p className={`mt-1 text-[11px] ${uStatus.state === "ok" ? "font-bold text-emerald-600" : uStatus.state === "bad" ? "font-bold text-rose-600" : "text-ink-400"}`}>
+                    {uStatus.text || "Shows on downloaded photos and videos of your products. Leave it empty and we'll make one from your business name."}
+                  </p>
                 </div>
 
                 {/* Phone (optional) */}

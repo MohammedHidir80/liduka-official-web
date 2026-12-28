@@ -6,7 +6,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { httpsCallable } from "firebase/functions";
+import { auth, db, functions } from "@/lib/firebase";
+import { normalizeUsername, usernameProblem } from "@/utils/username";
 import { changePassword, changeEmail, hasPasswordLogin } from "@/lib/security";
 import { regionOptions } from "@/utils/addresses";
 import { normRegion } from "@/utils/location";
@@ -38,6 +40,11 @@ export default function VendorEditProfilePage() {
   const [pwMsg, setPwMsg] = useState(null);
   const [emailMsg, setEmailMsg] = useState(null);
   const canSecure = hasPasswordLogin();
+  const [username, setUsername] = useState("");
+  const [savedUsername, setSavedUsername] = useState("");
+  const [nextChange, setNextChange] = useState(null); // when the username can be changed again
+  const [uBusy, setUBusy] = useState(false);
+  const [uMsg, setUMsg] = useState(null);
   const [locBusy, setLocBusy] = useState(false);
   const [locMsg, setLocMsg] = useState(null);
 
@@ -47,6 +54,18 @@ export default function VendorEditProfilePage() {
     getDoc(doc(db, "users", uid)).then((s) => {
       const d = s.data() || {};
       const region = normRegion(d.region || "");
+      setUsername(d.username || "");
+      setSavedUsername(d.username || "");
+      if (!d.username && d.role === "vendor") {
+        // older vendor accounts: make a default username now (they can change it below)
+        httpsCallable(functions, "ensureVendorUsername")()
+          .then((r) => { setUsername(r.data.username); setSavedUsername(r.data.username); })
+          .catch(() => {});
+      }
+      if (d.username && d.usernameChangedAt?.toMillis) {
+        const next = d.usernameChangedAt.toMillis() + 30 * 86400000;
+        if (next > Date.now()) setNextChange(new Date(next));
+      }
       setForm({
         fullName: d.fullName || "",
         phone: d.phone || "",
@@ -126,6 +145,26 @@ export default function VendorEditProfilePage() {
     }
   };
 
+  const saveUsername = async (e) => {
+    e.preventDefault();
+    setUMsg(null);
+    const bad = usernameProblem(username);
+    if (bad) return setUMsg({ text: bad });
+    setUBusy(true);
+    try {
+      const name = normalizeUsername(username);
+      await httpsCallable(functions, "setVendorUsername")({ username: name });
+      setSavedUsername(name);
+      setUsername(name);
+      if (savedUsername) setNextChange(new Date(Date.now() + 30 * 86400000));
+      setUMsg({ ok: true, text: `Your username is now @${name}.` });
+    } catch (err) {
+      setUMsg({ text: err?.message?.replace(/^.*?:\s*/, "") || "Could not save the username." });
+    } finally {
+      setUBusy(false);
+    }
+  };
+
   const doPassword = async (e) => {
     e.preventDefault();
     setPwMsg(null);
@@ -176,6 +215,36 @@ export default function VendorEditProfilePage() {
         </Link>
         <h1 className="text-xl font-extrabold text-ink-900">Edit Profile & Security</h1>
       </div>
+
+      {/* Username */}
+      <form onSubmit={saveUsername} className="card space-y-4 p-6">
+        <h2 className="border-b border-ink-100 pb-3 text-base font-bold text-ink-900">Username</h2>
+        <div>
+          <label className="mb-1.5 block text-xs font-bold text-ink-600">Your username</label>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-ink-400">@</span>
+            <input
+              className="input pl-8"
+              placeholder="technova"
+              value={username}
+              onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
+              autoCapitalize="none"
+              autoComplete="off"
+              maxLength={21}
+              disabled={!!nextChange}
+            />
+          </div>
+          <p className="mt-1 text-[11px] text-ink-400">
+            {nextChange
+              ? `You can change it again on ${nextChange.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`
+              : "Letters, numbers, dots and underscores. It shows on downloaded photos and videos of your products. You can change it once every 30 days."}
+          </p>
+        </div>
+        <Msg m={uMsg} />
+        <button type="submit" className="btn-primary w-full py-3" disabled={uBusy || !!nextChange || !username.trim() || normalizeUsername(username) === savedUsername}>
+          {uBusy ? "Saving..." : savedUsername ? "Change username" : "Save username"}
+        </button>
+      </form>
 
       {/* Personal Details Form */}
       <form onSubmit={save} className="card p-6 space-y-5">

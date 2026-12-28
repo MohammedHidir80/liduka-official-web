@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { collection, getCountFromServer, query, where } from "firebase/firestore";
+import { collection, doc, getCountFromServer, getDoc, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useSave } from "@/context/SaveContext";
@@ -21,9 +21,9 @@ import {
   ChevronLeftIcon, ShareIcon, MapPinIcon, CheckIcon, SearchIcon, CalendarIcon,
 } from "@/components/icons";
 
-export default function VendorCatalogPage() {
+// The catalog of one vendor. `id` is the vendor's account id; `username` (if they have one) is used in the link people share.
+function VendorCatalogInner({ id, username }) {
   const router = useRouter();
-  const { id } = useParams();
   const { user } = useAuth();
   const { isVendorSaved, toggleSaveVendor } = useSave();
 
@@ -96,7 +96,7 @@ export default function VendorCatalogPage() {
   const place = [vendor.city, titleCase(normRegion(vendor.region))].filter(Boolean).join(", ");
 
   const handleShare = async () => {
-    const url = window.location.href;
+    const url = `${window.location.origin}/vendors/${vendor.username || username || vendor.id}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: vendor.name, url });
@@ -293,4 +293,66 @@ export default function VendorCatalogPage() {
       )}
     </div>
   );
+}
+// /vendors/<username> or /vendors/<id>: find the vendor's account id first, then show the catalog.
+export default function VendorCatalogPage() {
+  const router = useRouter();
+  const { id: param } = useParams();
+  const [found, setFound] = useState({ status: "loading" });
+
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        const raw = decodeURIComponent(String(param || "")).trim();
+        let snap = null;
+        if (raw.length >= 20) {
+          // looks like an account id (usernames are at most 20 characters)
+          const s = await getDoc(doc(db, "users", raw));
+          if (s.exists()) snap = s;
+        } else {
+          const q = await getDocs(
+            query(
+              collection(db, "users"),
+              where("username", "==", raw.replace(/^@/, "").toLowerCase()),
+              where("role", "==", "vendor"),
+              limit(1)
+            )
+          );
+          if (!q.empty) snap = q.docs[0];
+        }
+        if (off) return;
+        if (!snap || snap.data().role !== "vendor") return setFound({ status: "missing" });
+        const username = snap.data().username || "";
+        setFound({ status: "ok", id: snap.id, username });
+        // an old link by id: show the nicer username link in the address bar
+        if (username && raw !== username) window.history.replaceState(null, "", `/vendors/${username}`);
+      } catch {
+        if (!off) setFound({ status: "missing" });
+      }
+    })();
+    return () => {
+      off = true;
+    };
+  }, [param]);
+
+  if (found.status === "loading") {
+    return (
+      <div className="container-page max-w-5xl py-6">
+        <div className="mb-4 h-40 animate-pulse rounded-2xl bg-ink-100" />
+        <div className="h-8 w-1/2 animate-pulse rounded bg-ink-100" />
+      </div>
+    );
+  }
+  if (found.status === "missing") {
+    return (
+      <div className="container-page py-20 text-center">
+        <h1 className="text-lg font-bold text-ink-900">Vendor not found</h1>
+        <button onClick={() => router.back()} className="btn-primary mt-4">
+          Go Back
+        </button>
+      </div>
+    );
+  }
+  return <VendorCatalogInner id={found.id} username={found.username} />;
 }
