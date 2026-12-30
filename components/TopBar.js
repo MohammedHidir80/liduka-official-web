@@ -16,6 +16,7 @@ import useWebPushSync from "@/hooks/useWebPushSync";
 import PushPrompt from "./PushPrompt";
 import { timeAgo } from "@/lib/format";
 import { formatPrice } from "@/utils/currency";
+import useHideBalance, { MASK } from "@/hooks/useHideBalance";
 import { getIconDetails } from "@/utils/notifications";
 import Logo from "./logo";
 import { SearchIcon, CartIcon, WalletIcon, ChevronLeftIcon, BellIcon } from "./icons";
@@ -55,6 +56,7 @@ export default function TopBar() {
   const { user } = useAuth();
   const { cartCount } = useCart();
   const { balance } = useWallet();
+  const { hidden } = useHideBalance();
   const { t } = useSettings();
   const { notifications, unreadCount, markAsRead, markAllAsRead, ready } = useNotifications();
   const pathname = usePathname();
@@ -153,7 +155,7 @@ export default function TopBar() {
             className="flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-bold text-brand-700"
           >
             <WalletIcon size={16} />
-            {formatPrice(balance, user?.currency || "GHS")}
+            {hidden ? MASK : formatPrice(balance, user?.currency || "GHS")}
           </Link>
 
           {/* Notifications bell */}

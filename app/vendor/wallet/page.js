@@ -10,9 +10,10 @@ import { httpsCallable } from "firebase/functions";
 import { auth, db, functions } from "@/lib/firebase";
 import { getPlatformFee } from "@/utils/fees";
 import { formatPrice } from "@/utils/currency";
+import useHideBalance, { MASK } from "@/hooks/useHideBalance";
 import { 
   WalletIcon, ArrowDownLeftIcon, XIcon, AlertTriangleIcon, 
-  ChevronRightIcon, InfoIcon, CheckCircleIcon 
+  ChevronRightIcon, InfoIcon, CheckCircleIcon, EyeIcon, EyeOffIcon
 } from "@/components/icons";
 
 const STATUS_STYLE = {
@@ -42,6 +43,8 @@ export default function VendorWalletPage() {
   const [detail, setDetail] = useState(null); // transaction opened in the detail box
   const [holds, setHolds] = useState([]); // new payouts are held for 36 hours: [{ orderId, amount, until }]
   const [now, setNow] = useState(Date.now());
+  const { hidden, toggle } = useHideBalance();
+  const shown = (n) => (hidden ? MASK : formatPrice(n, "GHS")); // wallet numbers respect the hide switch
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUid(u?.uid || null)), []);
@@ -101,15 +104,17 @@ export default function VendorWalletPage() {
       {/* Balance Card */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-xl shadow-brand-600/20">
         <div className="relative z-10">
-          <p className="text-sm font-semibold text-brand-100 mb-1">Total Balance</p>
-          <p className="text-4xl font-extrabold tracking-tight">{formatPrice(balance, "GHS")}</p>
+          <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-brand-100">Total Balance <button type="button" onClick={toggle} aria-label={hidden ? "Show balance" : "Hide balance"} className="grid h-6 w-6 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25">
+              {hidden ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+            </button></p>
+          <p className="text-4xl font-extrabold tracking-tight">{shown(balance)}</p>
           <div className="mt-3 inline-block rounded-xl bg-white/15 px-3 py-2 backdrop-blur-sm">
             <p className="text-xs font-semibold text-brand-100">Available to withdraw</p>
-            <p className="text-lg font-extrabold">{formatPrice(available, "GHS")}</p>
+            <p className="text-lg font-extrabold">{shown(available)}</p>
           </div>
           {onHold > 0 && (
             <p className="mt-2 text-xs font-semibold text-brand-100">
-              {formatPrice(onHold, "GHS")} on hold · starts releasing in {releaseIn} hour{releaseIn === 1 ? "" : "s"}
+              {shown(onHold)} on hold · starts releasing in {releaseIn} hour{releaseIn === 1 ? "" : "s"}
             </p>
           )}
           <button 
@@ -269,7 +274,7 @@ export default function VendorWalletPage() {
             </div>
 
             <div className="mb-4">
-              <p className="mb-1 text-xs font-bold text-ink-500">Amount to Withdraw · Available {formatPrice(available, "GHS")}</p>
+              <p className="mb-1 text-xs font-bold text-ink-500">Amount to Withdraw · Available {shown(available)}</p>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-ink-400">₵</span>
                 <input 

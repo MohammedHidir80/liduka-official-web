@@ -11,7 +11,8 @@ import { useAuth } from "@/context/AuthContext";
 import useTransactions from "@/hooks/useTransactions";
 import { startDeposit, verifyDeposit, openPaystack } from "@/lib/deposit";
 import { formatPrice } from "@/utils/currency";
-import { WalletIcon, PlusIcon, ArrowDownLeftIcon, CreditCardIcon, XIcon } from "@/components/icons";
+import { WalletIcon, PlusIcon, ArrowDownLeftIcon, CreditCardIcon, XIcon, EyeIcon, EyeOffIcon } from "@/components/icons";
+import useHideBalance, { MASK } from "@/hooks/useHideBalance";
 
 
 // Mobile money networks shown on the deposit card (display only, not buttons). Put the files in the web project's public/assets/ folder.
@@ -68,6 +69,7 @@ export default function WalletPage() {
   const deposit = useDepositMethod(COUNTRY);
   const MIN_DEPOSIT = MINS[CURRENCY] || 1;
   const money = (n) => formatPrice(n, CURRENCY);
+  const { hidden, toggle } = useHideBalance();
   const { balance, ready } = useWallet();
   const { transactions, loading: txLoading, error: txError } = useTransactions();
 
@@ -135,9 +137,11 @@ export default function WalletPage() {
       {/* Balance */}
       <div className="relative mb-8 overflow-hidden rounded-3xl bg-brand-600 p-6 text-white shadow-card">
         <div className="relative z-10">
-          <p className="mb-1 text-sm font-semibold text-brand-100">Available Balance</p>
+          <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-brand-100">Available Balance <button type="button" onClick={toggle} aria-label={hidden ? "Show balance" : "Hide balance"} className="grid h-6 w-6 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25">
+              {hidden ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+            </button></p>
           {ready ? (
-            <p className="text-4xl font-extrabold tracking-tight">{money(balance)}</p>
+            <p className="text-4xl font-extrabold tracking-tight">{hidden ? MASK : money(balance)}</p>
           ) : (
             <div className="h-10 w-40 animate-pulse rounded bg-white/20" />
           )}
@@ -344,7 +348,7 @@ export default function WalletPage() {
               Close
             </button>
           </div>
-        </div>
+        </div> 
       )}
     </div>
   );
