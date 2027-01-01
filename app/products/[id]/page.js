@@ -87,16 +87,19 @@ function ProductView({ product, vendor, reviewsState }) {
   const [flash, setFlash] = useState(false);
   const [shareMsg, setShareMsg] = useState(""); // small toast after copying the link
   const optionsRef = useRef(null);
-  const [dlBusy, setDlBusy] = useState(""); // which file is being prepared ("" = none)
+  const thumbsRef = useRef(null);
+  const touchX = useRef(null);
+  const [dlBusy, setDlBusy] = useState(""); // which photo is being prepared ("" = none)
+  const [dlPct, setDlPct] = useState(0);
 
-  // Download a photo or the video with the liduka watermark + the vendor's @username
+  // Download a photo with the liduka watermark + the vendor's @username (videos are downloaded from Reels only)
   const download = async (url, key) => {
     if (!url || dlBusy) return;
-    if (!user) return askLogin("download photos and videos");
-    setDlBusy(key);
+    if (!user) return askLogin("download photos");
+    setDlBusy(key); setDlPct(0);
     setShareMsg("Preparing your download…");
     try {
-      await downloadWatermarked(product.id, url);
+      await downloadWatermarked(product.id, url, setDlPct);
       setShareMsg("Download started");
     } catch (e) {
       console.log("Download error:", e?.code, e?.message);
@@ -121,6 +124,34 @@ function ProductView({ product, vendor, reviewsState }) {
 
   const isSaved = isProductSaved(product.id);
   const images = product.images || [];
+  const total = images.length;
+
+  // gallery: previous / next (wraps around), swipe on touch screens, arrow keys in the full-screen view
+  const goTo = (i) => { if (total > 0) setActiveImageIdx(((i % total) + total) % total); };
+  const prevImg = () => goTo(activeImageIdx - 1);
+  const nextImg = () => goTo(activeImageIdx + 1);
+  const onTouchStart = (e) => { touchX.current = e.touches[0].clientX; };
+  const onTouchEnd = (e) => {
+    if (touchX.current == null) return;
+    const dx = e.changedTouches[0].clientX - touchX.current;
+    touchX.current = null;
+    if (total > 1 && Math.abs(dx) > 40) (dx < 0 ? nextImg : prevImg)();
+  };
+  // keep the chosen thumbnail in view when there are many photos
+  useEffect(() => {
+    const el = thumbsRef.current?.children?.[activeImageIdx];
+    el?.scrollIntoView?.({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [activeImageIdx]);
+  useEffect(() => {
+    if (!showLightbox) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setShowLightbox(false);
+      else if (e.key === "ArrowLeft") setActiveImageIdx((i) => (i - 1 + total) % total);
+      else if (e.key === "ArrowRight") setActiveImageIdx((i) => (i + 1) % total);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showLightbox, total]);
 
   // Stock rules, same as mobile
   const stock = selectedVariant ? Number(selectedVariant.stock) || 0 : 0;
@@ -217,15 +248,19 @@ function ProductView({ product, vendor, reviewsState }) {
 
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:gap-12">
         {/* LEFT: images and video */}
-        <div className="space-y-4">
-          <div className="group relative aspect-square overflow-hidden rounded-2xl bg-ink-100">
+        <div className="select-none space-y-4 [-webkit-touch-callout:none]" onContextMenu={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()}>
+          <div className="group relative aspect-square overflow-hidden rounded-2xl bg-ink-100" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             {images.length > 0 ? (
-              <img
-                src={images[activeImageIdx]}
-                alt={product.title}
-                className="h-full w-full cursor-zoom-in object-cover transition-transform duration-500 hover:scale-105"
-                onClick={() => setShowLightbox(true)}
-              />
+              <>
+                <img
+                  src={images[activeImageIdx]}
+                  alt={product.title}
+                  draggable={false}
+                  className="pointer-events-none h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                {/* clear cover above the photo: a right-click or long-press lands on this, not on the image, so "Open / Save image" is not offered */}
+                <div className="absolute inset-0 cursor-zoom-in" onClick={() => setShowLightbox(true)} />
+              </>
             ) : (
               <div className="grid h-full w-full place-items-center text-2xl font-black text-ink-300">
                 No Image
@@ -240,8 +275,34 @@ function ProductView({ product, vendor, reviewsState }) {
                 aria-label="Download photo"
                 className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/75 active:scale-95 disabled:opacity-60"
               >
-                {dlBusy === `img${activeImageIdx}` ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>}
+                {dlBusy === `img${activeImageIdx}` ? <span className="text-[11px] font-extrabold tabular-nums">{dlPct}%</span> : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>}
               </button>
+            )}
+
+            {images.length > 1 && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); prevImg(); }}
+                aria-label="Previous photo"
+                className="absolute left-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70 active:scale-95 md:opacity-0 md:group-hover:opacity-100"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+              </button>
+            )}
+            {images.length > 1 && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); nextImg(); }}
+                aria-label="Next photo"
+                className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70 active:scale-95 md:opacity-0 md:group-hover:opacity-100"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+              </button>
+            )}
+            {images.length > 1 && (
+              <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
+                {activeImageIdx + 1} / {total}
+              </span>
             )}
 
             {product.discount > 0 && (
@@ -252,7 +313,7 @@ function ProductView({ product, vendor, reviewsState }) {
           </div>
 
           {images.length > 1 && (
-            <div className="no-scrollbar flex gap-2 overflow-x-auto">
+            <div ref={thumbsRef} className="no-scrollbar flex gap-2 overflow-x-auto">
               {images.map((img, idx) => (
                 <button
                   key={idx}
@@ -262,7 +323,7 @@ function ProductView({ product, vendor, reviewsState }) {
                       : "border-transparent opacity-60 hover:opacity-100"
                     }`}
                 >
-                  <img src={img} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  <img src={img} alt="" loading="lazy" draggable={false} className="pointer-events-none h-full w-full object-cover" />
                 </button>
               ))}
             </div>
@@ -270,23 +331,13 @@ function ProductView({ product, vendor, reviewsState }) {
 
           {product.video && (
             <div className="mt-6">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-bold text-ink-900">Product Video</h3>
-                <button
-                  type="button"
-                  onClick={() => download(product.video, "video")}
-                  disabled={!!dlBusy}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 px-3 py-1.5 text-xs font-bold text-ink-700 transition hover:bg-ink-50 disabled:opacity-60"
-                >
-                  {dlBusy === "video" ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ink-300 border-t-ink-700" /> : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>}
-                  {dlBusy === "video" ? "Preparing…" : "Download"}
-                </button>
-              </div>
+              <h3 className="mb-3 text-sm font-bold text-ink-900">Product Video</h3>
               <div className="overflow-hidden rounded-2xl bg-black shadow-card">
                 <video
                   src={product.video}
                   controls
                   playsInline
+                  controlsList="nodownload"
                   preload="metadata"
                   className="aspect-video w-full object-contain"
                   poster={images[0]}
@@ -597,10 +648,27 @@ function ProductView({ product, vendor, reviewsState }) {
       {/* Lightbox */}
       {showLightbox && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
+          className="fixed inset-0 z-[100] flex select-none items-center justify-center bg-black/90 p-4 [-webkit-touch-callout:none]"
           onClick={() => setShowLightbox(false)}
+          onContextMenu={(e) => e.preventDefault()}
+          onDragStart={(e) => e.preventDefault()}
         >
-          <img src={images[activeImageIdx]} alt="" className="max-h-full max-w-full object-contain" />
+          <div className="flex h-full w-full items-center justify-center" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            <img src={images[activeImageIdx]} alt="" draggable={false} className="pointer-events-none max-h-full max-w-full object-contain" />
+          </div>
+          {total > 1 && (
+            <>
+              <button type="button" aria-label="Previous photo" onClick={(e) => { e.stopPropagation(); prevImg(); }}
+                className="absolute left-3 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+              </button>
+              <button type="button" aria-label="Next photo" onClick={(e) => { e.stopPropagation(); nextImg(); }}
+                className="absolute right-3 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+              </button>
+              <span className="absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white backdrop-blur">{activeImageIdx + 1} / {total}</span>
+            </>
+          )}
           <button
             className="absolute right-6 top-6 text-3xl font-light text-white"
             onClick={() => setShowLightbox(false)}

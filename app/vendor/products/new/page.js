@@ -6,10 +6,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addDoc, updateDoc, getDoc, getDocs, collection, doc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { httpsCallable } from "firebase/functions";
+import { auth, db, functions } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { uploadToR2 } from "@/lib/r2";
 import ImageCropper from "@/components/ImageCropper";
+import VideoTrimmer, { MAX_CLIP, MIN_CLIP } from "@/components/VideoTrimmer";
 import { buildVariants, emptyVariant, validateVariants } from "@/lib/vendorProducts";
 
 // Delivery size decides the delivery fee. Keep these keys in sync with the mobile app and the delivery pricing settings.
@@ -21,7 +23,9 @@ const DELIVERY_CLASSES = [
 ];
 const STEPS = ["Basic Info", "Media", "Stock", "Review"];
 const MAX_IMG = 10 * 1024 * 1024;
-const MAX_VIDEO = 150 * 1024 * 1024;
+const MAX_IMAGES = 10; // photos per product
+const MAX_VIDEO = 500 * 1024 * 1024; // the file you pick (it is cut down to 2 minutes after upload)
+const MAX_SOURCE_SECONDS = 600; // longest file you can pick: 10 minutes
 const VIDEO_EXT = /\.(mp4|mov|m4v|webm|3gp|mkv)$/i;
 
 const videoDuration = (file) =>
@@ -93,8 +97,11 @@ export default function AddProductPage() {
   const [categories, setCategories] = useState([]);
   const [category, setCategory] = useState("");
   const [subcategories, setSubcategories] = useState([]);
-  const [images, setImages] = useState([]); // File[] max 3
+  const [images, setImages] = useState([]); // File[] max 10
   const [video, setVideo] = useState(null);
+  const [videoDur, setVideoDur] = useState(null); // seconds, null if the browser could not read it
+  const [trim, setTrim] = useState({ start: 0, end: MAX_CLIP }); // the part of the video to keep
+  const [stage, setStage] = useState(""); // text shown on the button while the video is being cut
   const [cropQueue, setCropQueue] = useState([]); // images waiting to be cropped
   const [variants, setVariants] = useState([emptyVariant()]);
   const [wsOn, setWsOn] = useState(false);
@@ -124,7 +131,7 @@ export default function AddProductPage() {
         if (Array.isArray(d.variants) && d.variants.length) setVariants(d.variants);
         setWsOn(!!d.wsOn); setWsMin(d.wsMin || ""); setWsPrice(d.wsPrice || ""); setDeliveryClass(d.deliveryClass || "");
         const imgs = await idbGet(draftKey).catch(() => null);
-        if (Array.isArray(imgs) && imgs.length) setImages(imgs.slice(0, 3));
+        if (Array.isArray(imgs) && imgs.length) setImages(imgs.slice(0, MAX_IMAGES));
         if (d.step > 1) setStep(Math.min(d.step, 4));
         setDraftNote(d.hadVideo ? "We brought back your draft. Your video wasn't saved, so add it again if you want one." : "We brought back your draft.");
       } catch { /* a broken draft is ignored */ }
@@ -181,19 +188,21 @@ export default function AddProductPage() {
       if (f.size > MAX_IMG) { setError("Images must be under 10MB."); continue; }
       ok.push(f);
     }
-    setCropQueue((q) => [...q, ...ok.slice(0, Math.max(0, 3 - images.length - q.length))]);
+    setCropQueue((q) => [...q, ...ok.slice(0, Math.max(0, MAX_IMAGES - images.length - q.length))]);
   };
 
   const pickVideo = async (file) => {
     if (!file) return;
     setError("");
     if (!file.type.startsWith("video/") && !VIDEO_EXT.test(file.name || "")) return setError("Please choose a video file.");
-    if (file.size > MAX_VIDEO) return setError("Video must be under 150MB.");
-    try {
-      const d = await videoDuration(file);
-      if (d < 10 || d > 60) return setError("Video must be between 10 and 60 seconds.");
-    } catch { /* some phone formats can't be read by the browser: accept it */ }
+    if (file.size > MAX_VIDEO) return setError("Video must be under 500MB.");
+    let d = null;
+    try { d = await videoDuration(file); } catch { /* some phone formats can't be read by the browser: accept it */ }
+    if (d != null && d < MIN_CLIP) return setError("Video must be at least 10 seconds.");
+    if (d != null && d > MAX_SOURCE_SECONDS) return setError("Video can be at most 10 minutes. Please shorten it first.");
     setVideo(file);
+    setVideoDur(d);
+    setTrim({ start: 0, end: d == null ? MAX_CLIP : Math.min(d, MAX_CLIP) });
   };
 
   // returns an error message, or "" when the step is fine
@@ -205,6 +214,10 @@ export default function AddProductPage() {
       if (subcategories.length === 0) return "Choose at least one subcategory.";
     }
     if (s === 2 && images.length === 0) return "Add at least one product image.";
+    if (s === 2 && video && videoDur != null) {
+      const kept = trim.end - trim.start;
+      if (kept > MAX_CLIP + 0.5 || kept < MIN_CLIP - 0.5) return "Choose between 10 seconds and 2 minutes of the video.";
+    }
     if (s === 3) {
       if (wsOn) {
         const q = parseInt(wsMin, 10), wp = parseFloat(wsPrice);
@@ -275,11 +288,24 @@ export default function AddProductPage() {
       }
       let videoUrl = null;
       if (video) {
-        videoUrl = await uploadToR2({
+        // uploaded as it is; if it needs cutting (longer than 2 minutes, or trimmed) the server makes the short version
+        const whole = videoDur != null && videoDur <= MAX_CLIP + 0.5 && trim.start < 0.3 && trim.end > videoDur - 0.3;
+        const uploaded = await uploadToR2({
           file: video, kind: "product", vendorId: user.uid, productId: productRef.id,
-          fileName: `video-${user.uid}-${Date.now()}.mp4`,
+          fileName: `video-${whole ? "" : "src-"}${user.uid}-${Date.now()}.mp4`,
+          onProgress: (p) => setProgress((done + p) / total),
         });
         setProgress(++done / total);
+        if (whole) {
+          videoUrl = uploaded;
+        } else {
+          setStage("Cutting your video…");
+          const key = new URL(uploaded).pathname.replace(/^\//, "");
+          const res = await httpsCallable(functions, "trimProductVideo", { timeout: 540000 })({
+            productId: productRef.id, key, start: trim.start, end: trim.end,
+          });
+          videoUrl = res.data.url;
+        }
       }
 
       await updateDoc(productRef, {
@@ -296,6 +322,7 @@ export default function AddProductPage() {
       console.error(err);
       setError(err.message || "Could not add product.");
       setSaving(false);
+      setStage("");
     }
   };
 
@@ -365,7 +392,7 @@ export default function AddProductPage() {
       {/* STEP 2 */}
       {step === 2 && (
         <div>
-          <p className="mb-4 text-sm text-ink-500">Add up to 3 images. The first image is the main product photo.</p>
+          <p className="mb-4 text-sm text-ink-500">Add up to {MAX_IMAGES} images. The first image is the main product photo.</p>
           <div className="mb-4 grid grid-cols-3 gap-2.5">
             {images.map((f, i) => (
               <div key={i} className="relative aspect-[4/3] overflow-hidden rounded-2xl">
@@ -375,22 +402,19 @@ export default function AddProductPage() {
                 {i === 0 && <span className="absolute left-1 top-1 rounded bg-brand-600 px-1.5 py-0.5 text-[9px] font-black text-white">MAIN</span>}
               </div>
             ))}
-            {images.length + cropQueue.length < 3 && (
+            {images.length + cropQueue.length < MAX_IMAGES && (
               <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-100 bg-white">
                 <span className="text-3xl leading-none text-brand-600">+</span>
-                <span className="mt-1 text-[11px] text-ink-500">Add Image</span>
+                <span className="mt-1 text-[11px] text-ink-500">Add Image ({images.length}/{MAX_IMAGES})</span>
                 <input type="file" accept="image/*" multiple hidden onChange={(e) => { addImages(e.target.files); e.target.value = ""; }} />
               </label>
             )}
           </div>
 
-          <Label>Video (optional, video helps your product stand out and gain more visibility 10–60s)</Label>
+          <Label>Video (optional, video helps your product stand out and gain more visibility. Pick a video up to 10 minutes and choose the best 2 minutes)</Label>
           {video ? (
-            <div className="flex items-center rounded-xl border border-brand-600 bg-white p-3.5">
-              <span className="text-2xl text-brand-600">▶</span>
-              <span className="ml-2.5 flex-1 truncate font-bold text-ink-900">{video.name || "Video added"}</span>
-              <button type="button" onClick={() => setVideo(null)} className="text-xl text-red-500" aria-label="Remove video">×</button>
-            </div>
+            <VideoTrimmer file={video} duration={videoDur} value={trim} onChange={setTrim}
+              onRemove={() => { setVideo(null); setVideoDur(null); }} />
           ) : (
             <label className="flex cursor-pointer items-center rounded-xl border border-dashed border-ink-100 bg-white p-3.5">
               <span className="text-xl text-brand-600">🎥</span>
@@ -497,7 +521,7 @@ export default function AddProductPage() {
           </div>
           <div className="mb-3 rounded-xl border border-ink-100 bg-white p-1 divide-y divide-ink-50">
             <Row label="Images" value={`${images.length} image${images.length !== 1 ? "s" : ""}`} />
-            <Row label="Video" value={video ? "Yes" : "None"} />
+            <Row label="Video" value={video ? (videoDur != null ? `Yes (${Math.round(trim.end - trim.start)}s)` : "Yes") : "None"} />
             <Row label="Wholesale" value={wsOn ? `${wsMin}+ at ${cur}${wsPrice}` : "No"} />
             <Row label="Delivery size" value={dClass} />
             <Row label="Variants" value={variants.map((v) => [v.color, v.size].filter(Boolean).join(" ") || "Standard").join(", ")} />
@@ -511,7 +535,7 @@ export default function AddProductPage() {
       {cropQueue.length > 0 && (
         <ImageCropper key={cropQueue[0].name + cropQueue[0].size} file={cropQueue[0]}
           onCancel={() => setCropQueue((q) => q.slice(1))}
-          onDone={(f) => { setImages((p) => [...p, f].slice(0, 3)); setCropQueue((q) => q.slice(1)); }} />
+          onDone={(f) => { setImages((p) => [...p, f].slice(0, MAX_IMAGES)); setCropQueue((q) => q.slice(1)); }} />
       )}
 
       {error && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</p>}
@@ -524,7 +548,7 @@ export default function AddProductPage() {
           )}
           <button type="button" onClick={step === last ? submit : next} disabled={saving}
             className="flex flex-1 items-center justify-center rounded-xl bg-brand-600 py-3.5 text-[15px] font-black text-white disabled:opacity-70">
-            {saving ? `Saving… ${Math.round(progress * 100)}%` : step === last ? "Publish Product ✓" : "Continue →"}
+            {saving ? (stage || `Saving… ${Math.round(progress * 100)}%`) : step === last ? "Publish Product ✓" : "Continue →"}
           </button>
         </div>
       </div>
